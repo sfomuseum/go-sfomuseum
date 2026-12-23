@@ -984,9 +984,6 @@ github.com/sfomuseum/go-geojson-geotag/v2
 # github.com/sfomuseum/go-parquet v0.3.1
 ## explicit; go 1.27.0
 github.com/sfomuseum/go-parquet
-# github.com/sfomuseum/go-url-unshortener v0.1.0
-## explicit; go 1.12
-github.com/sfomuseum/go-url-unshortener
 # github.com/skeema/knownhosts v1.3.1
 ## explicit; go 1.22
 github.com/skeema/knownhosts

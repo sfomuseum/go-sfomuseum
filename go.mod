@@ -14,13 +14,11 @@ require (
 	github.com/mitchellh/go-wordwrap v1.0.1
 	github.com/neurosnap/sentences v1.1.2
 	github.com/paulmach/orb v0.15.0
-	github.com/rs/cors v1.11.1
 	github.com/sfomuseum/go-database v0.0.23
 	github.com/sfomuseum/go-edtf v1.3.0
 	github.com/sfomuseum/go-edtf-http v0.0.5
 	github.com/sfomuseum/go-flags v0.12.1
 	github.com/sfomuseum/go-geojson-geotag/v2 v2.0.0
-	github.com/sfomuseum/go-url-unshortener v0.1.0
 	github.com/tidwall/gjson v1.22.1
 	github.com/tidwall/pretty v1.3.2
 	github.com/tidwall/sjson v1.2.12
@@ -173,6 +171,7 @@ require (
 	github.com/prometheus/procfs v0.19.2 // indirect
 	github.com/protomaps/go-pmtiles v1.31.2 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/rs/cors v1.11.1 // indirect
 	github.com/schollz/progressbar/v3 v3.13.1 // indirect
 	github.com/sergi/go-diff v1.3.2-0.20230802210424-5b0b94c5c0d3 // indirect
 	github.com/sfomuseum/go-csvdict/v2 v2.0.1 // indirect
