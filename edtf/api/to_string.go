@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/aaronland/go-http/v4/sanitize"
+	"github.com/aaronland/go-http/v5/sanitize"
 	"github.com/sfomuseum/go-sfomuseum/edtf"
 )
 

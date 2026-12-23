@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/aaronland/go-http/v4/server"
+	"github.com/aaronland/go-http/v5/server"
 	"github.com/rs/cors"
 	"github.com/sfomuseum/go-flags/flagset"
 	"github.com/sfomuseum/go-sfomuseum/mapshaper"

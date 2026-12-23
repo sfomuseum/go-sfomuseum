@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 
 	// "github.com/aaronland/go-http-bootstrap"
-	"github.com/aaronland/go-http/v4/server"
+	"github.com/aaronland/go-http/v5/server"
 	edtf_api "github.com/sfomuseum/go-edtf-http/api"
 	"github.com/sfomuseum/go-flags/flagset"
 	sfom_api "github.com/sfomuseum/go-sfomuseum/edtf/api"

@@ -232,3 +232,9 @@ debug-georef-flightcover:
 		-reference sfomuseum:flightcover_to=890413117 \
 		-reference sfomuseum:flightcover_from=101932003 \
 		-verbose
+
+bump-http:
+	find . -name '*.go' | xargs perl -i -p -e 's/github.com\/aaronland\/go-http\/$(OLD)/github.com\/aaronland\/go-http\/$(NEW)/g'
+
+bump-github:
+	find . -name '*.go' | xargs perl -i -p -e 's/github.com\/google\/go-github\/$(OLD)/github.com\/google\/go-github\/$(NEW)/g'

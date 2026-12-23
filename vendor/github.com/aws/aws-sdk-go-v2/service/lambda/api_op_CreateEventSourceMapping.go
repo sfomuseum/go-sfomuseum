@@ -128,7 +128,8 @@ type CreateEventSourceMappingInput struct {
 	//   - Amazon DynamoDB Streams – Default 100. Max 10,000.
 	//
 	//   - Amazon Simple Queue Service – Default 10. For standard queues the max is
-	//   10,000. For FIFO queues the max is 10.
+	//   10,000. For FIFO queues, the max is 10,000 if the event source mapping uses
+	//   provisioned mode. Otherwise, the max is 10.
 	//
 	//   - Amazon Managed Streaming for Apache Kafka – Default 100. Max 10,000.
 	//
@@ -215,6 +216,9 @@ type CreateEventSourceMappingInput struct {
 	// set BatchSize to a value greater than 10, you must set
 	// MaximumBatchingWindowInSeconds to at least 1.
 	//
+	// For Amazon SQS FIFO queues, you can set a batching window greater than 0
+	// seconds only if the event source mapping uses provisioned mode.
+	//
 	// Not supported for Kafka event source mappings when ConsumptionMode is Queue .
 	MaximumBatchingWindowInSeconds *int32
 
@@ -227,10 +231,10 @@ type CreateEventSourceMappingInput struct {
 	// (-1). When set to infinite (-1), failed records are retried until the record
 	// expires.
 	//
-	// For Kafka Stream consumption mode, the default is -1 (infinite retries; capped
-	// at 10 when an on-failure destination is configured). For Kafka Queue
-	// consumption mode, the default is 0 , and if no on-failure destination is
-	// configured the Kafka broker performs retries.
+	// For Kafka event source mappings with ConsumptionMode set to Queue , the value -1
+	// (infinite retries) is not supported and the default is 0 (no retries). Lambda
+	// releases failed records back to the broker, which redelivers them up to the
+	// share group's group.share.delivery.count.limit .
 	MaximumRetryAttempts *int32
 
 	// The metrics configuration for your event source. For more information, see [Event source mapping metrics].
@@ -502,6 +506,9 @@ type CreateEventSourceMappingOutput struct {
 	// Related setting: For streams and Amazon SQS event sources, when you set
 	// BatchSize to a value greater than 10, you must set
 	// MaximumBatchingWindowInSeconds to at least 1.
+	//
+	// For Amazon SQS FIFO queues, you can set a batching window greater than 0
+	// seconds only if the event source mapping uses provisioned mode.
 	MaximumBatchingWindowInSeconds *int32
 
 	// (Kinesis, DynamoDB Streams, Amazon MSK, and self-managed Apache Kafka) Discard

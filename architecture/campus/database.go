@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"net/url"
 	"runtime"
-	
-	_ "github.com/mattn/go-sqlite3"
+
+	_ "modernc.org/sqlite"
 
 	sfom_sql "github.com/sfomuseum/go-database/sql"
 	"github.com/sfomuseum/go-edtf"

@@ -112,6 +112,12 @@ type CreateFunctionInput struct {
 	// This member is required.
 	Role *string
 
+	// The accelerator resource settings for a Lambda execution environment, including
+	// the amount of accelerator memory to allocate. To use an accelerator, the
+	// function must also have a capacity provider configuration (
+	// CapacityProviderConfig ) for Lambda Managed Instances.
+	AcceleratorConfig *types.AcceleratorConfig
+
 	// The instruction set architecture that the function supports. Enter a string
 	// array with one of the valid values (arm64 or x86_64). The default value is
 	// x86_64 .
@@ -145,7 +151,8 @@ type CreateFunctionInput struct {
 	Environment *types.Environment
 
 	// The size of the function's /tmp directory in MB. The default value is 512, but
-	// can be any whole number between 512 and 10,240 MB. For more information, see [Configuring ephemeral storage (console)].
+	// can be any whole number between 512 and 10,240 MB. For functions that use
+	// AcceleratorConfig , the maximum is 32,768 MB. For more information, see [Configuring ephemeral storage (console)].
 	//
 	// [Configuring ephemeral storage (console)]: https://docs.aws.amazon.com/lambda/latest/dg/configuration-function-common.html#configuration-ephemeral-storage
 	EphemeralStorage *types.EphemeralStorage
@@ -233,6 +240,10 @@ type CreateFunctionInput struct {
 	// [Supported runtimes]: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html#runtimes-supported
 	Runtime types.Runtime
 
+	// The customer-managed runtime configuration for your function. Specifies the
+	// customer-managed runtime and the runtime alias that your function uses.
+	RuntimeConfig *types.FunctionRuntimeConfig
+
 	// The function's [SnapStart] setting.
 	//
 	// [SnapStart]: https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html
@@ -249,7 +260,7 @@ type CreateFunctionInput struct {
 	TenancyConfig *types.TenancyConfig
 
 	// The amount of time (in seconds) that Lambda allows a function to run before
-	// stopping it. The default is 3 seconds, and the maximum allowed value is 900
+	// stopping it. The default is 3 seconds, and the maximum allowed value is 1,800
 	// seconds. For functions using Lambda Managed Instances, asynchronous invocations
 	// and event source mapping invocations (except Amazon MQ and Amazon DocumentDB)
 	// support a maximum allowed value of 5,400 seconds (90 minutes). For more
@@ -281,6 +292,11 @@ func (v *CreateFunctionInput) Serialize(s smithy.ShapeSerializer) {
 }
 
 func (v *CreateFunctionInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.AcceleratorConfig != nil {
+		s.WriteStruct(schemas.CreateFunctionRequest_AcceleratorConfig)
+		v.AcceleratorConfig.SerializeMembers(s)
+		s.CloseStruct()
+	}
 	if v.Architectures != nil {
 		serializeArchitecturesList(s, schemas.CreateFunctionRequest_Architectures, v.Architectures)
 	}
@@ -363,6 +379,11 @@ func (v *CreateFunctionInput) SerializeMembers(s smithy.ShapeSerializer) {
 	if v.Runtime != "" {
 		s.WriteString(schemas.CreateFunctionRequest_Runtime, string(v.Runtime))
 	}
+	if v.RuntimeConfig != nil {
+		s.WriteStruct(schemas.CreateFunctionRequest_RuntimeConfig)
+		v.RuntimeConfig.SerializeMembers(s)
+		s.CloseStruct()
+	}
 	if v.SnapStart != nil {
 		s.WriteStruct(schemas.CreateFunctionRequest_SnapStart)
 		v.SnapStart.SerializeMembers(s)
@@ -393,6 +414,12 @@ func (v *CreateFunctionInput) SerializeMembers(s smithy.ShapeSerializer) {
 
 // Details about a function's configuration.
 type CreateFunctionOutput struct {
+
+	// The accelerator resource settings for a Lambda execution environment, including
+	// the amount of accelerator memory to allocate. To use an accelerator, the
+	// function must also have a capacity provider configuration (
+	// CapacityProviderConfig ) for Lambda Managed Instances.
+	AcceleratorConfig *types.AcceleratorConfig
 
 	// The instruction set architecture that the function supports. Architecture is a
 	// string array with one of the valid values. The default architecture value is
@@ -428,7 +455,8 @@ type CreateFunctionOutput struct {
 	Environment *types.EnvironmentResponse
 
 	// The size of the function's /tmp directory in MB. The default value is 512, but
-	// can be any whole number between 512 and 10,240 MB. For more information, see [Configuring ephemeral storage (console)].
+	// can be any whole number between 512 and 10,240 MB. For functions that use
+	// AcceleratorConfig , the maximum is 32,768 MB. For more information, see [Configuring ephemeral storage (console)].
 	//
 	// [Configuring ephemeral storage (console)]: https://docs.aws.amazon.com/lambda/latest/dg/configuration-function-common.html#configuration-ephemeral-storage
 	EphemeralStorage *types.EphemeralStorage
@@ -531,6 +559,10 @@ type CreateFunctionOutput struct {
 	// [Supported runtimes]: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html#runtimes-supported
 	Runtime types.Runtime
 
+	// The customer-managed runtime configuration for your function. Specifies the
+	// customer-managed runtime and the runtime alias that your function uses.
+	RuntimeConfig *types.FunctionRuntimeConfig
+
 	// The ARN of the runtime and any errors that occured.
 	RuntimeVersionConfig *types.RuntimeVersionConfig
 
@@ -588,6 +620,11 @@ func (v *CreateFunctionOutput) Serialize(s smithy.ShapeSerializer) {
 }
 
 func (v *CreateFunctionOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.AcceleratorConfig != nil {
+		s.WriteStruct(schemas.FunctionConfiguration_AcceleratorConfig)
+		v.AcceleratorConfig.SerializeMembers(s)
+		s.CloseStruct()
+	}
 	if v.Architectures != nil {
 		serializeArchitecturesList(s, schemas.FunctionConfiguration_Architectures, v.Architectures)
 	}
@@ -686,6 +723,11 @@ func (v *CreateFunctionOutput) SerializeMembers(s smithy.ShapeSerializer) {
 	if v.Runtime != "" {
 		s.WriteString(schemas.FunctionConfiguration_Runtime, string(v.Runtime))
 	}
+	if v.RuntimeConfig != nil {
+		s.WriteStruct(schemas.FunctionConfiguration_RuntimeConfig)
+		v.RuntimeConfig.SerializeMembers(s)
+		s.CloseStruct()
+	}
 	if v.RuntimeVersionConfig != nil {
 		s.WriteStruct(schemas.FunctionConfiguration_RuntimeVersionConfig)
 		v.RuntimeVersionConfig.SerializeMembers(s)
@@ -736,6 +778,9 @@ func (v *CreateFunctionOutput) SerializeMembers(s smithy.ShapeSerializer) {
 func (v *CreateFunctionOutput) Deserialize(d smithy.ShapeDeserializer) error {
 	return smithy.ReadStruct(d, schemas.FunctionConfiguration, func(s *smithy.Schema) error {
 		switch s {
+		case schemas.FunctionConfiguration_AcceleratorConfig:
+			v.AcceleratorConfig = &types.AcceleratorConfig{}
+			return v.AcceleratorConfig.Deserialize(d)
 		case schemas.FunctionConfiguration_Architectures:
 			return deserializeArchitecturesList(d, schemas.FunctionConfiguration_Architectures, &v.Architectures)
 		case schemas.FunctionConfiguration_CapacityProviderConfig:
@@ -832,6 +877,9 @@ func (v *CreateFunctionOutput) Deserialize(d smithy.ShapeDeserializer) error {
 			}
 			v.Runtime = types.Runtime(ev)
 			return nil
+		case schemas.FunctionConfiguration_RuntimeConfig:
+			v.RuntimeConfig = &types.FunctionRuntimeConfig{}
+			return v.RuntimeConfig.Deserialize(d)
 		case schemas.FunctionConfiguration_RuntimeVersionConfig:
 			v.RuntimeVersionConfig = &types.RuntimeVersionConfig{}
 			return v.RuntimeVersionConfig.Deserialize(d)
