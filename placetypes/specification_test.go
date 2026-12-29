@@ -92,4 +92,34 @@ func TestSFOMuseumPlacetypeSpecification(t *testing.T) {
 	if len(optional_pt) != expected_optional {
 		t.Fatalf("Unexpected placetypes for optional role. Expected %d but got %d", expected_optional, len(optional_pt))
 	}
+
+	od_pt, err := spec.GetPlacetypeByName("observationdeck")
+
+	if err != nil {
+		t.Fatalf("Failed to get observationdeck placetype, %v", err)
+	}
+
+	gallery_pt, err := spec.GetPlacetypeByName("gallery")
+
+	if err != nil {
+		t.Fatalf("Failed to get gallery placetype, %v", err)
+	}
+
+	publicart_pt, err := spec.GetPlacetypeByName("publicart")
+
+	if err != nil {
+		t.Fatalf("Failed to get publicart placetype, %v", err)
+	}
+
+	if !spec.IsAncestor(gallery_pt, od_pt) {
+		t.Fatal("Expected observationdeck to be ancestor of gallery")
+	}
+
+	if !spec.IsAncestor(publicart_pt, od_pt) {
+		t.Fatal("Expected observationdeck to be ancestor of publicart")
+	}
+
+	if !spec.IsAncestor(od_pt, terminal_pt) {
+		t.Fatal("Expected terminal to be ancestor of observationdeck")
+	}
 }

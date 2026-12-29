@@ -65,7 +65,6 @@ All three lookup files use `encoding/json/v2` with `jsontext.NewDecoder` + `json
 6. **Trailing bytes in embedded JSON** — `architecture/data/{galleries,gates,terminals}.json` have trailing data after the top-level JSON array. Regenerating them with truncation (`os.O_TRUNC`) would allow switching back to `json.UnmarshalRead`.
 7. **Missing `supersedes` lineage helpers** — Only `campus/complex.go` traverses `supersedes`; `galleries`, `gates`, and `terminals` rely on shared string codes rather than linked-list ID traversal.
 8. **Missing campus/garage/hotel derivation** — `Campus`, `Garage`, and `Hotel` structs and `Walk` methods exist, but only `DeriveComplex` is implemented (`DeriveCampus`, `DeriveGarages`, and `DeriveHotels` are absent).
-9. **`observationdeck` missing from `placetypes/placetypes.json`** — The MW19 design maps `arcade` → `observationdeck` with `enclosure` (`gallery`) having `arcade` as a parent (matching `architecture/campus`), but `observationdeck` is not yet defined in `placetypes/placetypes.json`.
 
 ## Testing Notes
 
