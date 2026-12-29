@@ -3,7 +3,7 @@ package export
 import (
 	"context"
 
-	wof_export "github.com/whosonfirst/go-whosonfirst/v4/export"
+	wof_export "github.com/whosonfirst/go-whosonfirst/v5/export"
 )
 
 type SFOMuseumExporter struct {

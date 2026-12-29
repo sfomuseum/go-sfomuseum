@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/sfomuseum/go-sfomuseum/feature/properties"
-	wof_validate "github.com/whosonfirst/go-whosonfirst/v4/validate"
+	wof_validate "github.com/whosonfirst/go-whosonfirst/v5/validate"
 )
 
 // This is hopefully temporary in advance of a proper sfomuseum-placetypes spec

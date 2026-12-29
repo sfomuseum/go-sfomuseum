@@ -4,7 +4,7 @@ import (
 	_ "fmt"
 	"testing"
 
-	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v4/placetypes"
+	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
 )
 
 func TestSFOMuseumPlacetypeSpecification(t *testing.T) {
@@ -87,7 +87,7 @@ func TestSFOMuseumPlacetypeSpecification(t *testing.T) {
 
 	optional_pt := spec.DescendantsForRoles(planet_pt, roles_optional)
 
-	expected_optional := 2
+	expected_optional := 16
 
 	if len(optional_pt) != expected_optional {
 		t.Fatalf("Unexpected placetypes for optional role. Expected %d but got %d", expected_optional, len(optional_pt))

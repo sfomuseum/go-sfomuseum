@@ -26,9 +26,9 @@ import (
 
 	"github.com/sfomuseum/go-sfomuseum/geo/georeference"
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
-	wof_writer "github.com/whosonfirst/go-whosonfirst/v4/writer"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
+	wof_writer "github.com/whosonfirst/go-whosonfirst/v5/writer"
 	gh_writer "github.com/whosonfirst/go-writer-github/v3"
 	"github.com/whosonfirst/go-writer/v3"
 )

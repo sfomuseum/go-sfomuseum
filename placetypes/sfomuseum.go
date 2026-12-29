@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v4/placetypes"
+	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
 )
 
 type SFOMuseumDefinition struct {

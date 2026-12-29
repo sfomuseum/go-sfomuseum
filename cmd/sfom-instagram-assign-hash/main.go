@@ -20,8 +20,8 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/instagram/publish/secret"
 	sfom_writer "github.com/sfomuseum/go-sfomuseum/writer"
 	"github.com/tidwall/gjson"
-	"github.com/whosonfirst/go-whosonfirst/v4/export"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
+	"github.com/whosonfirst/go-whosonfirst/v5/export"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 	"github.com/whosonfirst/go-writer/v3"
 	"gocloud.dev/blob"
 )

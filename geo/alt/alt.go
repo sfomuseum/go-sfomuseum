@@ -10,7 +10,7 @@ import (
 	"github.com/paulmach/orb/planar"
 	"github.com/sfomuseum/go-sfomuseum/geo/geometry"
 	"github.com/tidwall/sjson"
-	"github.com/whosonfirst/go-whosonfirst/v4/format"
+	"github.com/whosonfirst/go-whosonfirst/v5/format"
 )
 
 // WhosOnFirstAltFeature is a struct defining a GeoJSON Feature for alternate geometries.

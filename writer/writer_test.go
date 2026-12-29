@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/paulmach/orb/geojson"
-	"github.com/whosonfirst/go-whosonfirst/v4/feature/properties"
+	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
 	go_writer "github.com/whosonfirst/go-writer/v3"
 )
 

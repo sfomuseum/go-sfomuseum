@@ -14,7 +14,7 @@ import (
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 	"github.com/whosonfirst/go-reader/v2"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 	"github.com/whosonfirst/go-writer/v3"
 	"gocloud.dev/blob"
 )

@@ -9,8 +9,8 @@ import (
 	"github.com/paulmach/orb/planar"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/feature/geometry"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
+	"github.com/whosonfirst/go-whosonfirst/v5/feature/geometry"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
 // DeriveMultiPointFromIds generates a new `geojson.Geometry` MultiPoint instance derived from the (planar)

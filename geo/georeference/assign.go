@@ -22,11 +22,11 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/geo/github"
 	geo_writers "github.com/sfomuseum/go-sfomuseum/geo/writers"
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/export"
-	"github.com/whosonfirst/go-whosonfirst/v4/feature/properties"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
-	"github.com/whosonfirst/go-whosonfirst/v4/uri"
-	wof_writer "github.com/whosonfirst/go-whosonfirst/v4/writer"
+	"github.com/whosonfirst/go-whosonfirst/v5/export"
+	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
+	"github.com/whosonfirst/go-whosonfirst/v5/uri"
+	wof_writer "github.com/whosonfirst/go-whosonfirst/v5/writer"
 )
 
 // AssignReferencesOptions defines a struct for reading/writing options when updating geo-related information in depictions.

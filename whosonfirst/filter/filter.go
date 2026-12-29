@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/feature/properties"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
+	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
 // FilterByLastModified() iterates through 'ids' and removes entries that can be read by 'target_r' and who's "wof:lastmodified" value

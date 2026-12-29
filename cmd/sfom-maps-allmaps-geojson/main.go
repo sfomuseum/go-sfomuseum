@@ -18,8 +18,8 @@ import (
 	"net/http"
 
 	"github.com/paulmach/orb/geojson"
-	wof_id "github.com/whosonfirst/go-whosonfirst/v4/id"
-	wof_writer "github.com/whosonfirst/go-whosonfirst/v4/writer"
+	wof_id "github.com/whosonfirst/go-whosonfirst/v5/id"
+	wof_writer "github.com/whosonfirst/go-whosonfirst/v5/writer"
 	"github.com/whosonfirst/go-writer/v3"
 )
 
@@ -84,7 +84,7 @@ func main() {
 
 	// END OF put me in a function... ?
 
-	new_id, err := wof_id.NewID()
+	new_id, err := wof_id.NewId(ctx)
 
 	if err != nil {
 		log.Fatalf("Failed to derive new ID, %v", err)

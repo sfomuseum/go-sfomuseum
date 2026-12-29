@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/sfomuseum/go-sfomuseum/whosonfirst/custom"
-	"github.com/whosonfirst/go-whosonfirst/v4/fetch"
+	"github.com/whosonfirst/go-whosonfirst/v5/fetch"
 )
 
 type ImportFeatureOptions struct {

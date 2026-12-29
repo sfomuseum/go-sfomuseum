@@ -1,0 +1,9 @@
+CREATE TABLE {{ .Name }} (
+	id INTEGER NOT NULL,
+	ancestor_id INTEGER NOT NULL,
+	ancestor_placetype TEXT,
+	lastmodified INTEGER
+);
+
+CREATE UNIQUE INDEX `{{ .Name }}_by_ancestor` ON {{ .Name }} (`id`, `ancestor_id`);
+CREATE INDEX `{{ .Name }}_by_ancestor_id` ON {{ .Name }} (`ancestor_id`, `id`);

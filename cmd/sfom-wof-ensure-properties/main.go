@@ -12,8 +12,8 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/whosonfirst/custom"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
-	"github.com/whosonfirst/go-whosonfirst/v4/uri"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
+	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 	"github.com/whosonfirst/go-writer/v3"
 )
 

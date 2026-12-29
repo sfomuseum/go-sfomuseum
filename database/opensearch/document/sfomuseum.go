@@ -9,7 +9,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/instagram/media"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
-	os_document "github.com/whosonfirst/go-whosonfirst/v4/database/opensearch/document"
+	os_document "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document"
 )
 
 func SFOMuseumPrepareDocumentFunc() os_document.PrepareDocumentFunc {

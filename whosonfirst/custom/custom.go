@@ -14,8 +14,8 @@ import (
 	"github.com/tidwall/pretty"
 	"github.com/whosonfirst/go-ioutil"
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/export"
-	"github.com/whosonfirst/go-whosonfirst/v4/uri"
+	"github.com/whosonfirst/go-whosonfirst/v5/export"
+	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 	"github.com/whosonfirst/go-writer/v3"
 )
 

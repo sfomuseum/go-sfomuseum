@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/tidwall/gjson"
-	wof_export "github.com/whosonfirst/go-whosonfirst/v4/export"
+	wof_export "github.com/whosonfirst/go-whosonfirst/v5/export"
 )
 
 func TestSFOMuseumExport(t *testing.T) {

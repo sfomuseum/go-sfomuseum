@@ -19,7 +19,7 @@ func TestFindCurrentGate(t *testing.T) {
 	// "A9": 1763588417,
 
 	tests := map[string]int64{
-		"A9": 1914601013,
+		"A9": 1947304077,
 	}
 
 	ctx := context.Background()

@@ -16,7 +16,7 @@ func TestFindCurrentGallery(t *testing.T) {
 
 	tests := map[string]int64{
 		// "2E": 1763594985, // Kadish Gallery
-		"2E": 1914601395,
+		"2E": 1947304635,
 	}
 
 	ctx := context.Background()

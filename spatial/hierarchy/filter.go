@@ -11,25 +11,48 @@ import (
 	sfom_placetypes "github.com/sfomuseum/go-sfomuseum/placetypes"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
-	"github.com/whosonfirst/go-whosonfirst/v4/feature/properties"
-	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v4/placetypes"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
-	"github.com/whosonfirst/go-whosonfirst/v4/spatial/hierarchy"
-	"github.com/whosonfirst/go-whosonfirst/v4/spr"
+	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
+	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
+	"github.com/whosonfirst/go-whosonfirst/v5/spatial/hierarchy/strategy"
+	"github.com/whosonfirst/go-whosonfirst/v5/spr"
 )
 
-// DefaultPointInPolygonToolUpdateCallback returns a SFO Museum specific whosonfirst/go-whosonfirst-spatial-hierarchy `PointInPolygonHierarchyResolverUpdateCallback`
-// function for use with the whosonfirst/go-whosonfirst-spatial-hierarchy `PointInPolygonHierarchyResolver.PointInPolygonAndUpdate` method.
-func DefaultPointInPolygonToolUpdateCallback() hierarchy.PointInPolygonHierarchyResolverUpdateCallback {
+// DefaultStrategy returns a SFO Museum specific whosonfirst/go-whosonfirst/v5/spatial/hierarchy/strategy.Strategy
+// that chooses a parent candidate matching `sfomuseum:placetype` and `sfo:level`, leaving the record untouched
+// if no match is found.
+func DefaultStrategy() strategy.Strategy {
+	return newStrategy(false)
+}
 
-	fn := func(ctx context.Context, r reader.Reader, parent_spr spr.StandardPlacesResult) (map[string]any, error) {
+// StrictStrategy returns a SFO Museum specific whosonfirst/go-whosonfirst/v5/spatial/hierarchy/strategy.Strategy
+// that chooses a parent candidate matching `sfomuseum:placetype` and `sfo:level`, returning an error if no match
+// is found.
+func StrictStrategy() strategy.Strategy {
+	return newStrategy(true)
+}
+
+func newStrategy(strict bool) strategy.Strategy {
+
+	return strategy.StrategyFunc(func(ctx context.Context, c *strategy.Context) (*strategy.Resolution, error) {
+
+		var parent_spr spr.StandardPlacesResult
+		var err error
+
+		if strict {
+			parent_spr, err = ChoosePointInPolygonCandidateStrict(ctx, c.Reader, c.Body, c.Candidates)
+		} else {
+			parent_spr, err = ChoosePointInPolygonCandidate(ctx, c.Reader, c.Body, c.Candidates)
+		}
+
+		if err != nil {
+			return nil, err
+		}
 
 		if parent_spr == nil {
 			slog.Debug("Parent SPR is nil, skipping")
 			return nil, nil
 		}
-
-		to_update := make(map[string]any)
 
 		parent_id, err := strconv.ParseInt(parent_spr.Id(), 10, 64)
 
@@ -37,7 +60,7 @@ func DefaultPointInPolygonToolUpdateCallback() hierarchy.PointInPolygonHierarchy
 			return nil, fmt.Errorf("Failed to parse parent SPR ID '%s', %w", parent_spr.Id(), err)
 		}
 
-		parent_f, err := wof_reader.LoadBytes(ctx, r, parent_id)
+		parent_f, err := wof_reader.LoadBytes(ctx, c.Reader, parent_id)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load parent ID %d, %w", parent_id, err)
@@ -46,21 +69,17 @@ func DefaultPointInPolygonToolUpdateCallback() hierarchy.PointInPolygonHierarchy
 		parent_hierarchy := properties.Hierarchies(parent_f)
 		parent_country := properties.Country(parent_f)
 
-		to_update = map[string]any{
-			"properties.wof:parent_id": parent_id,
-			"properties.wof:country":   parent_country,
-			"properties.wof:hierarchy": parent_hierarchy,
-		}
-
-		return to_update, nil
-	}
-
-	return fn
+		return &strategy.Resolution{
+			ParentId:    &parent_id,
+			Hierarchies: parent_hierarchy,
+			Country:     &parent_country,
+			Reason:      "selected SFO Museum candidate matching sfomuseum:placetype and sfo:level",
+		}, nil
+	})
 }
 
-// ChoosePointInPolygonCandidate returns a SFO Museum specific whosonfirst/go-whosonfirst-spatial-hierarchy `FilterSPRResultsFunc` function
-// for use with the whosonfirst/go-whosonfirst-spatial-hierarchy `PointInPolygonHierarchyResolver.PointInPolygonAndUpdate` method. Under the
-// hood it invokes `ChoosePointInPolygonCandidateStrict` but returns `nil` rather than an error if no matches are found.
+// ChoosePointInPolygonCandidate returns a single matching parent candidate using `ChoosePointInPolygonCandidateStrict`,
+// returning `nil` rather than an error if no matches are found.
 func ChoosePointInPolygonCandidate(ctx context.Context, spatial_r reader.Reader, body []byte, possible []spr.StandardPlacesResult) (spr.StandardPlacesResult, error) {
 
 	rsp, err := ChoosePointInPolygonCandidateStrict(ctx, spatial_r, body, possible)

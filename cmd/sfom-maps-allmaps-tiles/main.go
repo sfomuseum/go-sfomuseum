@@ -50,7 +50,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/maps/allmaps"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
-	wof_reader "github.com/whosonfirst/go-whosonfirst/v4/reader"
+	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
 func main() {

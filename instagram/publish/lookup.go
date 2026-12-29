@@ -8,10 +8,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	_ "github.com/whosonfirst/go-whosonfirst/v4/iterate/git"
+	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 
 	"github.com/tidwall/gjson"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 )
 
 func BuildLookup(ctx context.Context, iterator_uri string, iterator_path string) (*sync.Map, error) {

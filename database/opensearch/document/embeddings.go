@@ -7,7 +7,7 @@ import (
 
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
-	os_document "github.com/whosonfirst/go-whosonfirst/v4/database/opensearch/document"
+	os_document "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document"
 )
 
 // SFOMuseumPrepareEmbeddingsDocumentFunc returns a `es_document.PrepareDocumentFunc` function

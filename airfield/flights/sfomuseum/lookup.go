@@ -14,8 +14,8 @@ import (
 
 	"github.com/sfomuseum/go-sfomuseum/airfield/flights"
 	"github.com/tidwall/gjson"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
-	"github.com/whosonfirst/go-whosonfirst/v4/uri"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
+	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
 var lookup_table *sync.Map

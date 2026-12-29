@@ -5,7 +5,7 @@ import (
 	"log"
 
 	_ "github.com/whosonfirst/go-reader-github/v2"
-	_ "github.com/whosonfirst/go-whosonfirst/v4/findingaid/reader"
+	_ "github.com/whosonfirst/go-whosonfirst/v5/findingaid/reader"
 	_ "gocloud.dev/runtimevar/awsparamstore"
 	_ "gocloud.dev/runtimevar/constantvar"
 	_ "gocloud.dev/runtimevar/filevar"

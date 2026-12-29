@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 
-	_ "github.com/whosonfirst/go-whosonfirst/v4/iterate/git"
+	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 
 	"github.com/sfomuseum/go-sfomuseum/airfield/airlines/sfomuseum"
 )

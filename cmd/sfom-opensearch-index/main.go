@@ -6,14 +6,14 @@ import (
 	"log"
 	"log/slog"
 
-	_ "github.com/whosonfirst/go-whosonfirst/v4/iterate/git"
+	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 
 	"github.com/sfomuseum/go-flags/flagset"
 	"github.com/sfomuseum/go-flags/lookup"
 	"github.com/sfomuseum/go-sfomuseum/database/opensearch/document"
-	iterwriter_app "github.com/whosonfirst/go-whosonfirst/v4/app/iterate/writer"
-	os_document "github.com/whosonfirst/go-whosonfirst/v4/database/opensearch/document"
-	os_writer "github.com/whosonfirst/go-whosonfirst/v4/database/opensearch/writer"
+	iterwriter_app "github.com/whosonfirst/go-whosonfirst/v5/app/iterate/writer"
+	os_document "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document"
+	os_writer "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/writer"
 	"github.com/whosonfirst/go-writer/v3"
 )
 

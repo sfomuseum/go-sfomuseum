@@ -1,7 +1,7 @@
 package main
 
 import (
-	_ "github.com/whosonfirst/go-whosonfirst/v4/iterate/git"
+	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 )
 
 import (
@@ -22,7 +22,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/maps"
 	"github.com/sfomuseum/go-sfomuseum/maps/templates/javascript"
 	"github.com/tidwall/gjson"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 )
 
 type MapDict map[string]Map

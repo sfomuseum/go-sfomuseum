@@ -15,7 +15,7 @@ type terminalTest struct {
 func TestFindCurrentTerminal(t *testing.T) {
 
 	tests := map[string]int64{
-		"T2": 1914601345,
+		"T2": 1947304591,
 	}
 
 	ctx := context.Background()

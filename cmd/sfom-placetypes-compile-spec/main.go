@@ -12,8 +12,8 @@ import (
 	"sync"
 
 	sfom_placetypes "github.com/sfomuseum/go-sfomuseum/placetypes"
-	"github.com/whosonfirst/go-whosonfirst/v4/iterate"
-	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v4/placetypes"
+	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
+	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
 )
 
 func main() {

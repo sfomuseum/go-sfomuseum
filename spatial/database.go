@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/whosonfirst/go-whosonfirst/v4/spatial/database"
+	"github.com/whosonfirst/go-whosonfirst/v5/spatial/database"
 )
 
 // NewSpatialDatabaseWithIterator returns a new `whosonfirst/go-whosonfirst-spatial` SpatialDatabase that has been populated
