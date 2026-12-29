@@ -157,11 +157,10 @@ lambda-wof-import:
 # Placetypes
 
 placetypes-spec:
-	@echo "please fix me"
-	# cp placetypes/placetypes.json dist/placetypes.json.last
-	# go run cmd/sfom-placetypes-compile-spec/main.go > dist/placetypes.json.tmp
-	# cp dist/placetypes.json.tmp dist/placetypes.json
-	# go run cmd/sfom-placetypes-render-spec/main.go -path placetypes/docs/images/placetypes.png
+	cp placetypes/placetypes.json dist/placetypes.json.last
+	go run cmd/sfom-placetypes-compile-spec/main.go > dist/placetypes.json.tmp
+	cp dist/placetypes.json.tmp dist/placetypes.json
+	go run -mod=vendor cmd/sfom-placetypes-render-spec/main.go -cluster source -path docs/placetypes/placetype.png
 
 # Instagram
 
