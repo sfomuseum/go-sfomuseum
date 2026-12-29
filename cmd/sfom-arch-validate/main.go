@@ -17,19 +17,23 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 
 	"github.com/sfomuseum/go-sfomuseum/v2/placetypes"
 	"github.com/tidwall/gjson"
+	"github.com/whosonfirst/go-whosonfirst/v5/export"
 	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
@@ -48,6 +52,9 @@ type record struct {
 	Repo string
 	// Path is the relative path emitted by the iterator.
 	Path string
+	// FilePath is the full path on disk when loaded from a local repo://
+	// directory. It is used by -fix to read and write the original file.
+	FilePath string
 	// WOFPlacetype is properties.wof:placetype (for example "wing" or "enclosure").
 	WOFPlacetype string
 	// SFOMPlacetype is properties.sfomuseum:placetype (for example "terminal" or "gallery").
@@ -94,10 +101,14 @@ func main() {
 	var iterator_uri string
 	var output_format string
 	var check_filter string
+	var fix_enabled bool
+	var dry_run bool
 
 	flag.StringVar(&iterator_uri, "iterator-uri", "repo://", "A valid github.com/whosonfirst/go-whosonfirst/v5/iterate URI.")
-	flag.StringVar(&output_format, "format", "text", "Output format: 'text' or 'json'.")
+	flag.StringVar(&output_format, "format", "text", "Output format: 'text', 'json', or 'csv'.")
 	flag.StringVar(&check_filter, "check", "", "Optional check name to run. Leave empty to run all checks.")
+	flag.BoolVar(&fix_enabled, "fix", false, "Apply safe mechanical fixes (supersedes_asymmetric, is_current_inconsistent, hierarchy_stale).")
+	flag.BoolVar(&dry_run, "dry-run", true, "When -fix is true, print planned changes without modifying files on disk.")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Validate parent, hierarchy, placetype, temporal, and supersession relationships.\n\n")
@@ -115,8 +126,8 @@ func main() {
 		os.Exit(2)
 	}
 
-	if output_format != "text" && output_format != "json" {
-		log.Fatalf("Invalid -format %q: expected 'text' or 'json'", output_format)
+	if output_format != "text" && output_format != "json" && output_format != "csv" {
+		log.Fatalf("Invalid -format %q: expected 'text', 'json', or 'csv'", output_format)
 	}
 
 	ctx := context.Background()
@@ -147,6 +158,74 @@ func main() {
 		}
 	}
 
+	// When -fix is enabled, compute safe mechanical fixes. If -dry-run is true
+	// we only print what would change and leave all files untouched. If
+	// -dry-run is false we apply up to max_fix_passes passes (stopping as soon
+	// as a pass makes zero changes), reloading and re-validating after every
+	// pass so cascading fixes (for example hierarchy_stale across multiple
+	// levels) and newly exposed inconsistencies (for example a record that
+	// just gained wof:superseded_by while still marked mz:is_current=1) are
+	// handled and verified before deciding fixes are complete.
+	if fix_enabled {
+		if dry_run {
+			fixes := planFixes(records, findings)
+			planned_count, err := applyFixes(ctx, fixes, true)
+
+			if err != nil {
+				log.Fatalf("Failed to plan fixes, %v", err)
+			}
+
+			fmt.Fprintf(os.Stderr, "\nDry-run: %d record(s) would be updated (re-run with -fix -dry-run=false to write changes).\n", planned_count)
+		} else {
+			const max_fix_passes = 3
+			before_errors := countBySeverity(findings, "error")
+			total_fixed := 0
+
+			for pass := 1; pass <= max_fix_passes; pass++ {
+				fmt.Fprintf(os.Stderr, "\n=== Fix pass %d/%d ===\n", pass, max_fix_passes)
+
+				fixes := planFixes(records, findings)
+
+				if len(fixes) == 0 {
+					fmt.Fprintln(os.Stderr, "No further safe fixes available.")
+					break
+				}
+
+				applied_count, err := applyFixes(ctx, fixes, false)
+
+				if err != nil {
+					log.Fatalf("Failed to apply fixes in pass %d, %v", pass, err)
+				}
+
+				total_fixed += applied_count
+
+				if applied_count == 0 {
+					fmt.Fprintln(os.Stderr, "No files changed in this pass.")
+					break
+				}
+
+				// Reload every repository from disk and re-run validation to
+				// verify what was fixed and catch any cascading issues.
+				records, load_findings, err = loadRecords(ctx, iterator_uri, sources)
+
+				if err != nil {
+					log.Fatalf("Failed to reload records after pass %d, %v", pass, err)
+				}
+
+				findings = runChecks(records, spec, check_filter)
+
+				for _, f := range load_findings {
+					if check_filter == "" || f.Check == check_filter {
+						findings = append(findings, f)
+					}
+				}
+			}
+
+			after_errors := countBySeverity(findings, "error")
+			fmt.Fprintf(os.Stderr, "\nFix complete: %d file write(s) applied; errors %d -> %d.\n", total_fixed, before_errors, after_errors)
+		}
+	}
+
 	// Sort findings in a stable, predictable order so diffs between runs are
 	// easy to read.
 	sort.Slice(findings, func(i, j int) bool {
@@ -167,7 +246,8 @@ func main() {
 	})
 
 	// Print the results in the requested format.
-	if output_format == "json" {
+	switch output_format {
+	case "json":
 		err = json.MarshalWrite(os.Stdout, findings)
 
 		if err != nil {
@@ -175,7 +255,13 @@ func main() {
 		}
 
 		fmt.Fprintln(os.Stdout)
-	} else {
+	case "csv":
+		err = printCSVReport(findings)
+
+		if err != nil {
+			log.Fatalf("Failed to encode findings as CSV, %v", err)
+		}
+	default:
 		printTextReport(findings, len(records))
 	}
 
@@ -203,56 +289,70 @@ func loadRecords(ctx context.Context, iterator_uri string, sources []string) (ma
 	records := make(map[int64]*record)
 	load_findings := make([]finding, 0)
 
-	for rec, err := range iter.Iterate(ctx, sources...) {
+	// Iterate one source at a time so we can reliably associate each record
+	// with the exact repository directory it came from (needed by -fix).
+	for _, source := range sources {
 
-		if err != nil {
-			return nil, nil, fmt.Errorf("iterator error: %w", err)
+		for rec, err := range iter.Iterate(ctx, source) {
+
+			if err != nil {
+				return nil, nil, fmt.Errorf("iterator error: %w", err)
+			}
+
+			if strings.HasSuffix(rec.Path, "~") {
+				rec.Body.Close()
+				continue
+			}
+
+			_, uri_args, err := uri.ParseURI(rec.Path)
+
+			if err != nil {
+				rec.Body.Close()
+				return nil, nil, fmt.Errorf("failed to parse URI %s: %w", rec.Path, err)
+			}
+
+			// Alternate geometry files do not carry their own hierarchy or
+			// supersession state, so skip them.
+			if uri_args.IsAlternate {
+				rec.Body.Close()
+				continue
+			}
+
+			body, err := rec.ReadAllAndClose()
+
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed to read %s: %w", rec.Path, err)
+			}
+
+			r, err := parseRecord(rec.Path, body)
+
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed to parse %s: %w", rec.Path, err)
+			}
+
+			// Record the full disk path when reading from a standard repo://
+			// layout ({source}/data/{relpath}).
+			candidate_path := filepath.Join(source, "data", rec.Path)
+			_, stat_err := os.Stat(candidate_path)
+
+			if stat_err == nil {
+				r.FilePath = candidate_path
+			}
+
+			existing, dup := records[r.ID]
+
+			if dup {
+				load_findings = append(load_findings, newFinding(
+					"duplicate_id",
+					"error",
+					r,
+					fmt.Sprintf("duplicate wof:id %d found at %s and %s", r.ID, existing.Path, r.Path),
+				))
+				continue
+			}
+
+			records[r.ID] = r
 		}
-
-		if strings.HasSuffix(rec.Path, "~") {
-			rec.Body.Close()
-			continue
-		}
-
-		_, uri_args, err := uri.ParseURI(rec.Path)
-
-		if err != nil {
-			rec.Body.Close()
-			return nil, nil, fmt.Errorf("failed to parse URI %s: %w", rec.Path, err)
-		}
-
-		// Alternate geometry files do not carry their own hierarchy or
-		// supersession state, so skip them.
-		if uri_args.IsAlternate {
-			rec.Body.Close()
-			continue
-		}
-
-		body, err := rec.ReadAllAndClose()
-
-		if err != nil {
-			return nil, nil, fmt.Errorf("failed to read %s: %w", rec.Path, err)
-		}
-
-		r, err := parseRecord(rec.Path, body)
-
-		if err != nil {
-			return nil, nil, fmt.Errorf("failed to parse %s: %w", rec.Path, err)
-		}
-
-		existing, dup := records[r.ID]
-
-		if dup {
-			load_findings = append(load_findings, newFinding(
-				"duplicate_id",
-				"error",
-				r,
-				fmt.Sprintf("duplicate wof:id %d found at %s and %s", r.ID, existing.Path, r.Path),
-			))
-			continue
-		}
-
-		records[r.ID] = r
 	}
 
 	return records, load_findings, nil
@@ -785,6 +885,53 @@ func countBySeverity(findings []finding, severity string) int {
 	return count
 }
 
+func printCSVReport(findings []finding) error {
+
+	wr := csv.NewWriter(os.Stdout)
+
+	header := []string{
+		"check",
+		"severity",
+		"id",
+		"repo",
+		"placetype",
+		"message",
+	}
+
+	err := wr.Write(header)
+
+	if err != nil {
+		return err
+	}
+
+	for _, f := range findings {
+		row := []string{
+			f.Check,
+			f.Severity,
+			strconv.FormatInt(f.ID, 10),
+			f.Repo,
+			f.Placetype,
+			f.Message,
+		}
+
+		err = wr.Write(row)
+
+		if err != nil {
+			return err
+		}
+	}
+
+	wr.Flush()
+
+	err = wr.Error()
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func printTextReport(findings []finding, record_count int) {
 
 	counts := make(map[string]int)
@@ -821,4 +968,373 @@ func printTextReport(findings []finding, record_count int) {
 	for _, name := range check_names {
 		fmt.Printf("  %-30s %d\n", name, counts[name])
 	}
+}
+
+// plannedFix holds the exact property updates we intend to write to a single
+// Who's On First record during a -fix pass.
+//
+// Grouping all changes for a record into one map means we only read, export,
+// and write each file once per pass—even when multiple checks fire on it.
+type plannedFix struct {
+	// Record is the in-memory snapshot of the record being modified.
+	Record *record
+	// Updates maps GeoJSON property paths (for example "properties.mz:is_current")
+	// to their new values, in the format expected by export.AssignPropertiesIfChanged.
+	Updates map[string]any
+	// Reasons lists short human-readable explanations for each update, printed
+	// during -dry-run and when writing changes.
+	Reasons []string
+}
+
+// planFixes inspects the current set of loaded records and validation findings
+// and computes only the safe, unambiguous, mechanical fixes:
+//
+//  1. supersedes_asymmetric:
+//     If record A lists record B in wof:superseded_by (or wof:supersedes) and
+//     both records are loaded, add the missing back-pointer on record B. Any
+//     record that is already part of a supersedes_cycle finding is skipped so
+//     we never reinforce a broken loop.
+//
+//  2. is_current_inconsistent:
+//     If a record is still marked mz:is_current == 1 even though it has a
+//     non-empty edtf:deprecated or wof:superseded_by value, set mz:is_current
+//     to 0.
+//
+//  3. hierarchy_stale:
+//     If a record's wof:parent_id is loaded and the record does NOT also have a
+//     hierarchy_parent_mismatch or missing_parent finding, update the child's
+//     wof:hierarchy[0] so every key present on the parent's wof:hierarchy[0]
+//     matches the parent. The child's own keys (such as {wof:placetype}_id)
+//     are preserved untouched.
+//
+// All other checks (duplicate_id, supersedes_cycle, missing_parent,
+// hierarchy_parent_mismatch, placetype_invalid, placetype_unknown,
+// active_child_inactive_parent, lineage_multiple_heads, lineage_multiple_tails)
+// require human judgment and are deliberately left untouched.
+func planFixes(records map[int64]*record, findings []finding) []*plannedFix {
+
+	// First build quick lookup sets of records that are unsafe to auto-fix for
+	// specific checks. Doing this up front keeps the fix loops below boring and
+	// easy to read.
+	cycle_ids := make(map[int64]bool)
+	parent_mismatch_ids := make(map[int64]bool)
+	missing_parent_ids := make(map[int64]bool)
+
+	for _, f := range findings {
+		switch f.Check {
+		case "supersedes_cycle":
+			cycle_ids[f.ID] = true
+		case "hierarchy_parent_mismatch":
+			parent_mismatch_ids[f.ID] = true
+		case "missing_parent":
+			missing_parent_ids[f.ID] = true
+		}
+	}
+
+	// Collect planned fixes keyed by wof:id so multiple fixes on the same
+	// record merge cleanly into a single file write.
+	fixes_by_id := make(map[int64]*plannedFix)
+
+	get_or_create_fix := func(r *record) *plannedFix {
+		pf, exists := fixes_by_id[r.ID]
+
+		if !exists {
+			pf = &plannedFix{
+				Record:  r,
+				Updates: make(map[string]any),
+				Reasons: make([]string, 0),
+			}
+			fixes_by_id[r.ID] = pf
+		}
+
+		return pf
+	}
+
+	// Track pending supersedes / superseded_by additions separately so that if
+	// a single record needs two back-pointers added in the same pass, we do
+	// not overwrite the first addition with the second.
+	pending_supersedes := make(map[int64][]int64)
+	pending_superseded_by := make(map[int64][]int64)
+
+	// Sort IDs so fix planning and printed output are completely deterministic.
+	ids := make([]int64, 0, len(records))
+
+	for id := range records {
+		ids = append(ids, id)
+	}
+
+	sort.Slice(ids, func(i, j int) bool {
+		return ids[i] < ids[j]
+	})
+
+	// 1. Plan symmetric back-pointer fixes for wof:supersedes / wof:superseded_by.
+	for _, id := range ids {
+		r := records[id]
+
+		if cycle_ids[id] {
+			continue
+		}
+
+		for _, old_id := range r.Supersedes {
+			old_rec, ok := records[old_id]
+
+			if !ok || cycle_ids[old_id] {
+				continue
+			}
+
+			if !slices.Contains(old_rec.SupersededBy, r.ID) {
+				list, exists := pending_superseded_by[old_id]
+
+				if !exists {
+					list = slices.Clone(old_rec.SupersededBy)
+				}
+
+				if !slices.Contains(list, r.ID) {
+					list = append(list, r.ID)
+					pending_superseded_by[old_id] = list
+
+					pf := get_or_create_fix(old_rec)
+					pf.Reasons = append(pf.Reasons, fmt.Sprintf("add %d to wof:superseded_by (symmetric with %d.wof:supersedes)", r.ID, r.ID))
+				}
+			}
+		}
+
+		for _, new_id := range r.SupersededBy {
+			new_rec, ok := records[new_id]
+
+			if !ok || cycle_ids[new_id] {
+				continue
+			}
+
+			if !slices.Contains(new_rec.Supersedes, r.ID) {
+				list, exists := pending_supersedes[new_id]
+
+				if !exists {
+					list = slices.Clone(new_rec.Supersedes)
+				}
+
+				if !slices.Contains(list, r.ID) {
+					list = append(list, r.ID)
+					pending_supersedes[new_id] = list
+
+					pf := get_or_create_fix(new_rec)
+					pf.Reasons = append(pf.Reasons, fmt.Sprintf("add %d to wof:supersedes (symmetric with %d.wof:superseded_by)", r.ID, r.ID))
+				}
+			}
+		}
+	}
+
+	for id, list := range pending_supersedes {
+		sort.Slice(list, func(i, j int) bool {
+			return list[i] < list[j]
+		})
+
+		pf := get_or_create_fix(records[id])
+		pf.Updates["properties.wof:supersedes"] = list
+	}
+
+	for id, list := range pending_superseded_by {
+		sort.Slice(list, func(i, j int) bool {
+			return list[i] < list[j]
+		})
+
+		pf := get_or_create_fix(records[id])
+		pf.Updates["properties.wof:superseded_by"] = list
+	}
+
+	// 2. Plan mz:is_current fixes for deprecated or superseded records.
+	//
+	// We also check pending_superseded_by so that if step 1 just marked a
+	// record as superseded, we still wait until re-validation (or handle it
+	// cleanly in the next pass). Here we only touch records that are already
+	// inconsistent in the loaded snapshot so each reason matches the finding
+	// reported in this pass.
+	for _, id := range ids {
+		r := records[id]
+
+		if r.IsCurrent != 1 {
+			continue
+		}
+
+		if r.Deprecated != "" {
+			pf := get_or_create_fix(r)
+			pf.Updates["properties.mz:is_current"] = int64(0)
+			pf.Reasons = append(pf.Reasons, fmt.Sprintf("set mz:is_current=0 (edtf:deprecated is %q)", r.Deprecated))
+		} else if len(r.SupersededBy) > 0 {
+			pf := get_or_create_fix(r)
+			pf.Updates["properties.mz:is_current"] = int64(0)
+			pf.Reasons = append(pf.Reasons, fmt.Sprintf("set mz:is_current=0 (wof:superseded_by is %v)", r.SupersededBy))
+		}
+	}
+
+	// 3. Plan wof:hierarchy[0] fixes for records with a stale hierarchy whose
+	//    parent pointer itself is unambiguous.
+	for _, id := range ids {
+		r := records[id]
+
+		if r.ParentID <= 0 {
+			continue
+		}
+
+		// Do not rewrite hierarchies when we are not sure whether
+		// wof:parent_id or wof:hierarchy is the source of truth.
+		if parent_mismatch_ids[id] || missing_parent_ids[id] {
+			continue
+		}
+
+		parent, ok := records[r.ParentID]
+
+		if !ok {
+			continue
+		}
+
+		if len(r.Hierarchies) == 0 || len(parent.Hierarchies) == 0 {
+			continue
+		}
+
+		parent_h := parent.Hierarchies[0]
+		child_h := r.Hierarchies[0]
+
+		changed := false
+		updated_h := make(map[string]int64, len(child_h)+len(parent_h))
+
+		// Copy the child's existing hierarchy first so its own placetype key
+		// (for example "gallery_id" or "enclosure_id") is preserved.
+		for k, v := range child_h {
+			updated_h[k] = v
+		}
+
+		// Then copy every key from the parent's hierarchy, noting whether any
+		// key was missing or had a different ID.
+		for k, expected := range parent_h {
+			actual, exists := updated_h[k]
+
+			if !exists || actual != expected {
+				updated_h[k] = expected
+				changed = true
+			}
+		}
+
+		if !changed {
+			continue
+		}
+
+		// Preserve any additional hierarchy entries (index 1+) unchanged.
+		new_hierarchies := make([]map[string]int64, len(r.Hierarchies))
+		new_hierarchies[0] = updated_h
+
+		for idx := 1; idx < len(r.Hierarchies); idx++ {
+			new_hierarchies[idx] = r.Hierarchies[idx]
+		}
+
+		pf := get_or_create_fix(r)
+		pf.Updates["properties.wof:hierarchy"] = new_hierarchies
+		pf.Reasons = append(pf.Reasons, fmt.Sprintf("sync wof:hierarchy[0] from parent %d", parent.ID))
+	}
+
+	// Return planned fixes in deterministic order sorted by repo and ID.
+	fix_list := make([]*plannedFix, 0, len(fixes_by_id))
+
+	for _, pf := range fixes_by_id {
+		fix_list = append(fix_list, pf)
+	}
+
+	sort.Slice(fix_list, func(i, j int) bool {
+		if fix_list[i].Record.Repo != fix_list[j].Record.Repo {
+			return fix_list[i].Record.Repo < fix_list[j].Record.Repo
+		}
+
+		return fix_list[i].Record.ID < fix_list[j].Record.ID
+	})
+
+	return fix_list
+}
+
+// applyFixes reads each target record from disk, applies the planned property
+// updates via go-whosonfirst/v5/export so formatting and timestamps follow WOF
+// conventions, and writes the updated bytes back to disk.
+//
+// When dry_run is true, nothing is read or written—only a description of each
+// planned change is printed to stderr.
+//
+// Returns the number of files actually modified (or that would be modified in
+// dry-run mode).
+func applyFixes(ctx context.Context, fixes []*plannedFix, dry_run bool) (int, error) {
+
+	if len(fixes) == 0 {
+		return 0, nil
+	}
+
+	var ex export.Exporter
+	var err error
+
+	if !dry_run {
+		ex, err = export.NewExporter(ctx, "whosonfirst://")
+
+		if err != nil {
+			return 0, fmt.Errorf("failed to create WOF exporter: %w", err)
+		}
+	}
+
+	applied := 0
+
+	for _, pf := range fixes {
+		r := pf.Record
+
+		if dry_run {
+			fmt.Fprintf(os.Stderr, "[DRY-RUN] repo=%s id=%d path=%s\n", r.Repo, r.ID, r.FilePath)
+
+			for _, reason := range pf.Reasons {
+				fmt.Fprintf(os.Stderr, "          - %s\n", reason)
+			}
+
+			applied++
+			continue
+		}
+
+		if r.FilePath == "" {
+			return applied, fmt.Errorf("cannot fix id %d (%s): unknown file path on disk (is -iterator-uri repo://?)", r.ID, r.Path)
+		}
+
+		original_body, err := os.ReadFile(r.FilePath)
+
+		if err != nil {
+			return applied, fmt.Errorf("failed to read %s: %w", r.FilePath, err)
+		}
+
+		has_changed, assigned_body, err := export.AssignPropertiesIfChanged(ctx, original_body, pf.Updates)
+
+		if err != nil {
+			return applied, fmt.Errorf("failed to assign properties for id %d (%s): %w", r.ID, r.FilePath, err)
+		}
+
+		if !has_changed {
+			continue
+		}
+
+		// ExportEdited compares original_body against assigned_body so only
+		// truly edited records have wof:lastmodified bumped and formatting
+		// normalized according to Who's On First rules.
+		_, exported_body, err := export.ExportEdited(ctx, ex, original_body, assigned_body)
+
+		if err != nil {
+			return applied, fmt.Errorf("failed to export edited record for id %d (%s): %w", r.ID, r.FilePath, err)
+		}
+
+		err = os.WriteFile(r.FilePath, exported_body, 0644)
+
+		if err != nil {
+			return applied, fmt.Errorf("failed to write %s: %w", r.FilePath, err)
+		}
+
+		fmt.Fprintf(os.Stderr, "[FIXED] repo=%s id=%d path=%s\n", r.Repo, r.ID, r.FilePath)
+
+		for _, reason := range pf.Reasons {
+			fmt.Fprintf(os.Stderr, "        - %s\n", reason)
+		}
+
+		applied++
+	}
+
+	return applied, nil
 }
