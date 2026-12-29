@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/aaronland/go-http/v5/sanitize"
-	"github.com/sfomuseum/go-sfomuseum/edtf"
+	"github.com/sfomuseum/go-sfomuseum/v2/edtf"
 )
 
 // ToEDTFDateHandler returns an http.HandlerFunc that converts the "date" query parameter

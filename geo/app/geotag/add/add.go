@@ -7,7 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/sfomuseum/go-flags/flagset"
-	"github.com/sfomuseum/go-sfomuseum/geo/geotag"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/geotag"
 	"github.com/whosonfirst/go-reader/v2"
 	gh_writer "github.com/whosonfirst/go-writer-github/v3"
 )

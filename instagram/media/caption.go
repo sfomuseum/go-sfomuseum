@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/neurosnap/sentences"
-	"github.com/sfomuseum/go-sfomuseum/instagram/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/data"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )

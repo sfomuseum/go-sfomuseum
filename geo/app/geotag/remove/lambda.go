@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/aws/aws-lambda-go/lambda"
-	"github.com/sfomuseum/go-sfomuseum/geo/geotag"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/geotag"
 )
 
 func runLambda(ctx context.Context, opts *geotag.RemoveGeotagDepictionOptions) error {

@@ -8,7 +8,7 @@ import (
 	"log/slog"
 
 	"github.com/paulmach/orb/geojson"
-	"github.com/sfomuseum/go-sfomuseum/geo/github"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/github"
 	"github.com/whosonfirst/go-writer/v3"
 )
 

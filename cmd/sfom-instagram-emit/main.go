@@ -15,8 +15,8 @@ import (
 	_ "gocloud.dev/blob/fileblob"
 
 	"github.com/aaronland/go-json-query"
-	"github.com/sfomuseum/go-sfomuseum/instagram/media"
-	"github.com/sfomuseum/go-sfomuseum/instagram/walk"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/media"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/walk"
 	"github.com/tidwall/pretty"
 )
 

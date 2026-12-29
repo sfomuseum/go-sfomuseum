@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"github.com/sfomuseum/go-flags/multi"
-	"github.com/sfomuseum/go-sfomuseum/maps"
-	"github.com/sfomuseum/go-sfomuseum/maps/templates/javascript"
+	"github.com/sfomuseum/go-sfomuseum/v2/maps"
+	"github.com/sfomuseum/go-sfomuseum/v2/maps/templates/javascript"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 )

@@ -13,8 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/sfomuseum/go-sfomuseum/curatorial"
-	"github.com/sfomuseum/go-sfomuseum/curatorial/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/curatorial"
+	"github.com/sfomuseum/go-sfomuseum/v2/curatorial/data"
 )
 
 var lookup_table *sync.Map

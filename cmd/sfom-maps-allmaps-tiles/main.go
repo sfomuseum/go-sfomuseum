@@ -47,7 +47,7 @@ import (
 	"path/filepath"
 
 	"github.com/jtacoma/uritemplates"
-	"github.com/sfomuseum/go-sfomuseum/maps/allmaps"
+	"github.com/sfomuseum/go-sfomuseum/v2/maps/allmaps"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"

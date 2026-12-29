@@ -11,7 +11,7 @@ import (
 
 	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 
-	"github.com/sfomuseum/go-sfomuseum/airfield/airlines/flysfo"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield/airlines/flysfo"
 )
 
 func main() {

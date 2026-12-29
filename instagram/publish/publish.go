@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sfomuseum/go-sfomuseum/instagram/media"
-	sfom_writer "github.com/sfomuseum/go-sfomuseum/writer"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/media"
+	sfom_writer "github.com/sfomuseum/go-sfomuseum/v2/writer"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 	"github.com/whosonfirst/go-reader/v2"

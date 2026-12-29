@@ -9,7 +9,7 @@ import (
 	_ "github.com/whosonfirst/go-whosonfirst/v5/spatial/pmtiles"
 	_ "github.com/whosonfirst/go-whosonfirst/v5/spatial/sqlite"
 
-	sfom_hierarchy "github.com/sfomuseum/go-sfomuseum/spatial/hierarchy"
+	sfom_hierarchy "github.com/sfomuseum/go-sfomuseum/v2/spatial/hierarchy"
 	"github.com/whosonfirst/go-whosonfirst/v5/export"
 	"github.com/whosonfirst/go-whosonfirst/v5/spatial/database"
 	"github.com/whosonfirst/go-whosonfirst/v5/spatial/filter"

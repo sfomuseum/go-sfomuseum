@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/aaronland/go-roster/v2"
-	"github.com/sfomuseum/go-sfomuseum/airfield"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield"
 )
 
 // FlightsLookup defines the interface for flight lookup tables.

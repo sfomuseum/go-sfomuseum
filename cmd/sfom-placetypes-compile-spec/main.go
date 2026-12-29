@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"sync"
 
-	sfom_placetypes "github.com/sfomuseum/go-sfomuseum/placetypes"
+	sfom_placetypes "github.com/sfomuseum/go-sfomuseum/v2/placetypes"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
 )

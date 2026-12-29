@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/sfomuseum/go-sfomuseum/curatorial"
+	"github.com/sfomuseum/go-sfomuseum/v2/curatorial"
 )
 
 // Object represents an SFO Museum collection object record.

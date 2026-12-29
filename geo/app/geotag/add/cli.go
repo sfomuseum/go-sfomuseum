@@ -7,7 +7,7 @@ import (
 	"os"
 
 	geojson "github.com/sfomuseum/go-geojson-geotag/v2"
-	"github.com/sfomuseum/go-sfomuseum/geo/geotag"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/geotag"
 )
 
 func runCommandLine(ctx context.Context, opts *geotag.AddGeotagDepictionOptions) error {

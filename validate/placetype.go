@@ -3,7 +3,7 @@ package validate
 import (
 	"fmt"
 
-	"github.com/sfomuseum/go-sfomuseum/feature/properties"
+	"github.com/sfomuseum/go-sfomuseum/v2/feature/properties"
 	wof_validate "github.com/whosonfirst/go-whosonfirst/v5/validate"
 )
 

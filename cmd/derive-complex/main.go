@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sfomuseum/go-sfomuseum/architecture/campus"
+	"github.com/sfomuseum/go-sfomuseum/v2/architecture/campus"
 	"github.com/whosonfirst/go-reader/v2"
 )
 

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/sfomuseum/go-sfomuseum/architecture"
-	"github.com/sfomuseum/go-sfomuseum/architecture/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/architecture"
+	"github.com/sfomuseum/go-sfomuseum/v2/architecture/data"
 )
 
 // DATA_JSON is the filename of the embedded precompiled gates JSON data file.

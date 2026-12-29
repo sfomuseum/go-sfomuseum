@@ -3,12 +3,12 @@ package publish
 import (
 	"fmt"
 
-	"github.com/sfomuseum/go-sfomuseum/instagram/media"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/media"
 	"github.com/tidwall/gjson"
 )
 
 // DeriveMediaId will derive a (hopefully) persistent SFO Museum specific media ID
-// from JSON properties in 'body'. This might be a `github.com/sfomuseum/go-sfomuseum/instagram/media.Photo`
+// from JSON properties in 'body'. This might be a `github.com/sfomuseum/go-sfomuseum/v2/instagram/media.Photo`
 // instance or a WOF-style SFO Museum record.
 func DeriveMediaId(body []byte, prefix string) (string, error) {
 

@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sfomuseum/go-sfomuseum/curatorial/exhibitions"
+	"github.com/sfomuseum/go-sfomuseum/v2/curatorial/exhibitions"
 )
 
 func main() {

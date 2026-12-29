@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sfomuseum/go-sfomuseum/edtf"
+	"github.com/sfomuseum/go-sfomuseum/v2/edtf"
 )
 
 func main() {

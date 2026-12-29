@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/sfomuseum/go-sfomuseum/airfield"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield"
 )
 
 func TestSFOMuseumLookup(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	"github.com/aaronland/go-json-query"
-	"github.com/sfomuseum/go-sfomuseum/instagram/media"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/media"
 )
 
 // WalkOptions configures channel-based iteration over an Instagram media archive in WalkMedia.

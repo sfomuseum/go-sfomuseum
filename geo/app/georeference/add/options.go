@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/sfomuseum/go-flags/flagset"
-	"github.com/sfomuseum/go-sfomuseum/geo/georeference"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/georeference"
 )
 
 // subject: a collection object, for example

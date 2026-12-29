@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/paulmach/orb/geojson"
-	_ "github.com/sfomuseum/go-sfomuseum/export"
+	_ "github.com/sfomuseum/go-sfomuseum/v2/export"
 	"github.com/whosonfirst/go-whosonfirst/v5/export"
 	wof_writer "github.com/whosonfirst/go-whosonfirst/v5/writer"
 	go_writer "github.com/whosonfirst/go-writer/v3"

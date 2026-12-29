@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/sfomuseum/go-sfomuseum/whosonfirst/custom"
+	"github.com/sfomuseum/go-sfomuseum/v2/whosonfirst/custom"
 	"github.com/whosonfirst/go-whosonfirst/v5/fetch"
 )
 

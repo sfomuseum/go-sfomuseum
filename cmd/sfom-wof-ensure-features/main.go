@@ -11,8 +11,8 @@ import (
 
 	_ "github.com/whosonfirst/go-reader-github/v2"
 
-	"github.com/sfomuseum/go-sfomuseum/whosonfirst/custom"
-	wof_import "github.com/sfomuseum/go-sfomuseum/whosonfirst/import"
+	"github.com/sfomuseum/go-sfomuseum/v2/whosonfirst/custom"
+	wof_import "github.com/sfomuseum/go-sfomuseum/v2/whosonfirst/import"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/fetch"

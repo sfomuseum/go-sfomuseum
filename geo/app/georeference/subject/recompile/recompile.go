@@ -24,7 +24,7 @@ import (
 	"io"
 	"log/slog"
 
-	"github.com/sfomuseum/go-sfomuseum/geo/georeference"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/georeference"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/sfomuseum/go-sfomuseum/airfield"
-	"github.com/sfomuseum/go-sfomuseum/airfield/airlines"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield/airlines"
 )
 
 // Airline represents an SFO Museum airline record used in lookup tables.

@@ -7,7 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/sfomuseum/go-edtf/cmp"
-	"github.com/sfomuseum/go-sfomuseum/architecture"
+	"github.com/sfomuseum/go-sfomuseum/v2/architecture"
 )
 
 // Gallery represents an SFO Museum gallery at SFO.

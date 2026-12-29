@@ -7,7 +7,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/sfomuseum/go-sfomuseum/instagram/hash"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/hash"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 	"gocloud.dev/blob"

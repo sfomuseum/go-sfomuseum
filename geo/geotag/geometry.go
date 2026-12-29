@@ -7,7 +7,7 @@ import (
 
 	"github.com/paulmach/orb"
 	"github.com/paulmach/orb/geojson"
-	"github.com/sfomuseum/go-sfomuseum/geo/geometry"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/geometry"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"

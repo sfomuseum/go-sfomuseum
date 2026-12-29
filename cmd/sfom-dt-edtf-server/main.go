@@ -12,8 +12,8 @@ import (
 	"github.com/aaronland/go-http/v5/server"
 	edtf_api "github.com/sfomuseum/go-edtf-http/api"
 	"github.com/sfomuseum/go-flags/flagset"
-	sfom_api "github.com/sfomuseum/go-sfomuseum/edtf/api"
-	sfom_www "github.com/sfomuseum/go-sfomuseum/edtf/www"
+	sfom_api "github.com/sfomuseum/go-sfomuseum/v2/edtf/api"
+	sfom_www "github.com/sfomuseum/go-sfomuseum/v2/edtf/www"
 )
 
 func main() {

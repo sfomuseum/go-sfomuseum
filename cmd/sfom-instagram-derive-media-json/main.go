@@ -15,7 +15,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sfomuseum/go-sfomuseum/instagram/media"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/media"
 )
 
 func main() {

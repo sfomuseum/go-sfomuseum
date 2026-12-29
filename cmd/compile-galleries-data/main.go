@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sfomuseum/go-sfomuseum/architecture/galleries"
+	"github.com/sfomuseum/go-sfomuseum/v2/architecture/galleries"
 )
 
 func main() {

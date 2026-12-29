@@ -10,7 +10,7 @@ import (
 	_ "gocloud.dev/runtimevar/constantvar"
 	_ "gocloud.dev/runtimevar/filevar"
 
-	"github.com/sfomuseum/go-sfomuseum/geo/app/geotag/remove"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/app/geotag/remove"
 )
 
 func main() {

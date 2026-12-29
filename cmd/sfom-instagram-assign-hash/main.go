@@ -16,9 +16,9 @@ import (
 
 	_ "github.com/aaronland/gocloud/blob/s3"
 
-	"github.com/sfomuseum/go-sfomuseum/instagram/hash"
-	"github.com/sfomuseum/go-sfomuseum/instagram/publish/secret"
-	sfom_writer "github.com/sfomuseum/go-sfomuseum/writer"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/hash"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/publish/secret"
+	sfom_writer "github.com/sfomuseum/go-sfomuseum/v2/writer"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-whosonfirst/v5/export"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"

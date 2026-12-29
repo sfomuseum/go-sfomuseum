@@ -3,7 +3,7 @@ package export
 import (
 	"context"
 
-	"github.com/sfomuseum/go-sfomuseum/export/properties"
+	"github.com/sfomuseum/go-sfomuseum/v2/export/properties"
 )
 
 // PrepareFeature normalizes SFO Museum-specific properties on a GeoJSON feature prior to export.

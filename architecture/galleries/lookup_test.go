@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/sfomuseum/go-sfomuseum/architecture"
+	"github.com/sfomuseum/go-sfomuseum/v2/architecture"
 )
 
 func TestGalleriesLookup(t *testing.T) {

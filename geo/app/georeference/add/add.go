@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/sfomuseum/go-sfomuseum/geo/georeference"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/georeference"
 	"github.com/whosonfirst/go-reader/v2"
 	gh_writer "github.com/whosonfirst/go-writer-github/v3"
 )

@@ -8,7 +8,7 @@ import (
 	"github.com/paulmach/orb"
 	"github.com/paulmach/orb/geojson"
 	"github.com/paulmach/orb/planar"
-	"github.com/sfomuseum/go-sfomuseum/geo/geometry"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/geometry"
 	"github.com/tidwall/sjson"
 	"github.com/whosonfirst/go-whosonfirst/v5/format"
 )

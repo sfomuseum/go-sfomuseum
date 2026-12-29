@@ -4,7 +4,7 @@ import (
 	"flag"
 	"log"
 
-	sfom_placetypes "github.com/sfomuseum/go-sfomuseum/placetypes"
+	sfom_placetypes "github.com/sfomuseum/go-sfomuseum/v2/placetypes"
 )
 
 func main() {

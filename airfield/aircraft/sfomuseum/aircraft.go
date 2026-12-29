@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/sfomuseum/go-sfomuseum/airfield"
-	"github.com/sfomuseum/go-sfomuseum/airfield/aircraft"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield/aircraft"
 )
 
 // Aircraft represents an SFO Museum aircraft record used in lookup tables.

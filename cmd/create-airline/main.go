@@ -10,7 +10,7 @@ import (
 	"log"
 
 	"github.com/sfomuseum/go-flags/flagset"
-	sfom_writer "github.com/sfomuseum/go-sfomuseum/writer"
+	sfom_writer "github.com/sfomuseum/go-sfomuseum/v2/writer"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/export"

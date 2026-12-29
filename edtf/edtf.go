@@ -8,8 +8,8 @@ import (
 	_edtf "github.com/sfomuseum/go-edtf"
 	"github.com/sfomuseum/go-edtf/common"
 	"github.com/sfomuseum/go-edtf/parser"
-	"github.com/sfomuseum/go-sfomuseum/edtf/errors"
-	"github.com/sfomuseum/go-sfomuseum/edtf/re"
+	"github.com/sfomuseum/go-sfomuseum/v2/edtf/errors"
+	"github.com/sfomuseum/go-sfomuseum/v2/edtf/re"
 )
 
 // ToEDTFDate converts an SFO Museum date string to an EDTF string and parses it into an EDTFDate.

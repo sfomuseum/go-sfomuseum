@@ -10,7 +10,7 @@ import (
 
 	"github.com/sfomuseum/go-flags/flagset"
 	"github.com/sfomuseum/go-flags/lookup"
-	"github.com/sfomuseum/go-sfomuseum/database/opensearch/document"
+	"github.com/sfomuseum/go-sfomuseum/v2/database/opensearch/document"
 	iterwriter_app "github.com/whosonfirst/go-whosonfirst/v5/app/iterate/writer"
 	os_document "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document"
 	os_writer "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/writer"

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/sfomuseum/go-sfomuseum/airfield/flights"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield/flights"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"

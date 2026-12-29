@@ -14,8 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/sfomuseum/go-sfomuseum/airfield/airports"
-	"github.com/sfomuseum/go-sfomuseum/airfield/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield/airports"
+	"github.com/sfomuseum/go-sfomuseum/v2/airfield/data"
 )
 
 var lookup_table *sync.Map

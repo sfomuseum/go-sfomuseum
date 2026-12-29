@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/paulmach/orb/geojson"
-	"github.com/sfomuseum/go-sfomuseum/geo"
-	"github.com/sfomuseum/go-sfomuseum/geo/github"
-	geo_writers "github.com/sfomuseum/go-sfomuseum/geo/writers"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo/github"
+	geo_writers "github.com/sfomuseum/go-sfomuseum/v2/geo/writers"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/export"

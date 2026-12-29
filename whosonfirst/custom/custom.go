@@ -10,7 +10,7 @@ import (
 	"io"
 	"path/filepath"
 
-	sfom_writer "github.com/sfomuseum/go-sfomuseum/writer"
+	sfom_writer "github.com/sfomuseum/go-sfomuseum/v2/writer"
 	"github.com/tidwall/pretty"
 	"github.com/whosonfirst/go-ioutil"
 	"github.com/whosonfirst/go-reader/v2"

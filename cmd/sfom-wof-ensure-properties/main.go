@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sfomuseum/go-sfomuseum/whosonfirst/custom"
+	"github.com/sfomuseum/go-sfomuseum/v2/whosonfirst/custom"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"

@@ -3,7 +3,7 @@ package validate
 import (
 	"fmt"
 
-	"github.com/sfomuseum/go-sfomuseum/feature/properties"
+	"github.com/sfomuseum/go-sfomuseum/v2/feature/properties"
 	"github.com/tidwall/gjson"
 )
 

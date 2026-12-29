@@ -13,7 +13,7 @@ import (
 	_ "github.com/whosonfirst/go-reader-github/v2"
 	_ "github.com/whosonfirst/go-whosonfirst/v5/findingaid/reader"
 
-	"github.com/sfomuseum/go-sfomuseum/whosonfirst/custom"
+	"github.com/sfomuseum/go-sfomuseum/v2/whosonfirst/custom"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/fetch"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"

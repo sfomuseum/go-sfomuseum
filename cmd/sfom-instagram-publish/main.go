@@ -18,9 +18,9 @@ import (
 	_ "gocloud.dev/blob/fileblob"
 	_ "image/jpeg"
 
-	"github.com/sfomuseum/go-sfomuseum/instagram/media"
-	"github.com/sfomuseum/go-sfomuseum/instagram/publish"
-	"github.com/sfomuseum/go-sfomuseum/instagram/walk"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/media"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/publish"
+	"github.com/sfomuseum/go-sfomuseum/v2/instagram/walk"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-writer/v3"
 	"gocloud.dev/blob"

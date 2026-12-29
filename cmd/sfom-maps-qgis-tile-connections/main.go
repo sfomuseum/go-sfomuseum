@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/sfomuseum/go-flags/multi"
-	"github.com/sfomuseum/go-sfomuseum/maps"
-	"github.com/sfomuseum/go-sfomuseum/maps/templates/xml"
+	"github.com/sfomuseum/go-sfomuseum/v2/maps"
+	"github.com/sfomuseum/go-sfomuseum/v2/maps/templates/xml"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 )
 

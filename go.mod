@@ -1,4 +1,4 @@
-module github.com/sfomuseum/go-sfomuseum
+module github.com/sfomuseum/go-sfomuseum/v2
 
 go 1.27.5
 
