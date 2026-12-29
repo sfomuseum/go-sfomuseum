@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/aaronland/go-roster"
+	"github.com/aaronland/go-roster/v2"
 	"github.com/sfomuseum/go-sfomuseum/airfield"
 )
 
@@ -44,53 +44,14 @@ func newLookup(ctx context.Context, uri string) (airfield.Lookup, error) {
 	return NewFlightsLookup(ctx, u.String())
 }
 
-var flights_lookup_roster roster.Roster
+var flights_lookup_roster = roster.NewRegistry[FlightsLookup]()
 
-type FlightsLookupInitializationFunc func(ctx context.Context, uri string) (FlightsLookup, error)
+type FlightsLookupInitializationFunc = roster.Factory[FlightsLookup]
 
 func RegisterFlightsLookup(ctx context.Context, scheme string, init_func FlightsLookupInitializationFunc) error {
-
-	err := ensureFlightsLookupRoster()
-
-	if err != nil {
-		return err
-	}
-
 	return flights_lookup_roster.Register(ctx, scheme, init_func)
 }
 
-func ensureFlightsLookupRoster() error {
-
-	if flights_lookup_roster == nil {
-
-		r, err := roster.NewDefaultRoster()
-
-		if err != nil {
-			return err
-		}
-
-		flights_lookup_roster = r
-	}
-
-	return nil
-}
-
 func NewFlightsLookup(ctx context.Context, uri string) (FlightsLookup, error) {
-
-	u, err := url.Parse(uri)
-
-	if err != nil {
-		return nil, err
-	}
-
-	scheme := u.Scheme
-
-	i, err := flights_lookup_roster.Driver(ctx, scheme)
-
-	if err != nil {
-		return nil, err
-	}
-
-	init_func := i.(FlightsLookupInitializationFunc)
-	return init_func(ctx, uri)
+	return flights_lookup_roster.New(ctx, uri)
 }

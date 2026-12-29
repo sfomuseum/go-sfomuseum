@@ -2,12 +2,8 @@ package curatorial
 
 import (
 	"context"
-	"fmt"
-	"net/url"
-	"sort"
-	"strings"
 
-	"github.com/aaronland/go-roster"
+	"github.com/aaronland/go-roster/v2"
 )
 
 type Lookup interface {
@@ -15,68 +11,19 @@ type Lookup interface {
 	Append(context.Context, any) error
 }
 
-var lookup_roster roster.Roster
+var lookup_roster = roster.NewRegistry[Lookup]()
 
-type LookupInitializationFunc func(ctx context.Context, uri string) (Lookup, error)
+type LookupInitializationFunc = roster.Factory[Lookup]
 
 func RegisterLookup(ctx context.Context, scheme string, init_func LookupInitializationFunc) error {
-
-	err := ensureLookupRoster()
-
-	if err != nil {
-		return err
-	}
-
 	return lookup_roster.Register(ctx, scheme, init_func)
 }
 
-func ensureLookupRoster() error {
-
-	if lookup_roster == nil {
-
-		r, err := roster.NewDefaultRoster()
-
-		if err != nil {
-			return err
-		}
-
-		lookup_roster = r
-	}
-
-	return nil
-}
-
 func NewLookup(ctx context.Context, uri string) (Lookup, error) {
-
-	u, err := url.Parse(uri)
-
-	if err != nil {
-		return nil, err
-	}
-
-	scheme := u.Scheme
-
-	i, err := lookup_roster.Driver(ctx, scheme)
-
-	if err != nil {
-		return nil, err
-	}
-
-	init_func := i.(LookupInitializationFunc)
-	return init_func(ctx, uri)
+	return lookup_roster.New(ctx, uri)
 }
 
 func LookupSchemes() []string {
-
 	ctx := context.Background()
-	drivers := lookup_roster.Drivers(ctx)
-
-	schemes := make([]string, len(drivers))
-
-	for idx, s := range drivers {
-		schemes[idx] = fmt.Sprintf("%s://", strings.ToLower(s))
-	}
-
-	sort.Strings(schemes)
-	return schemes
+	return lookup_roster.Schemes(ctx)
 }
