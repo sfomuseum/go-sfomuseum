@@ -399,6 +399,8 @@ github.com/sfomuseum/go-geojson-geotag/v2 v2.0.0 h1:rURaNpyMFLNDPGkNNHpCvuaFis0o
 github.com/sfomuseum/go-geojson-geotag/v2 v2.0.0/go.mod h1:rgEW52oCyyXNm11kjtAh+fM7jbB506qDq4GqGEJmpzY=
 github.com/sfomuseum/go-parquet v0.6.2 h1:5v+oQvcfQuL/ojIRs/k82RJF72xUA1rlNsL3i+J5t9k=
 github.com/sfomuseum/go-parquet v0.6.2/go.mod h1:CErnG2p2B3G6E80lg/WhUqLFfWxSxjtKrv9RRqSu09A=
+github.com/sfomuseum/go-www-show/v2 v2.1.0 h1:PjyeGuwFqNAZUoAdQ4qA3axxB2SWfBU+LBeB1DEhpd0=
+github.com/sfomuseum/go-www-show/v2 v2.1.0/go.mod h1:gn8QYCTC3CcYhn8j2Kw6UEsYmZsvmFc3FTWZm2wzeL0=
 github.com/sfomuseum/id v1.0.0 h1:v6GWKpqNazIhMdw+xvQhjyaNTlRBdiWwk5rZTfi7cZM=
 github.com/sfomuseum/id v1.0.0/go.mod h1:ig80wpjHDSDonQBMvWHixZ/FRIBTUTBOusYvf4q3rlc=
 github.com/sirupsen/logrus v1.7.0/go.mod h1:yWOB1SBYBC5VeMP7gHvWumXLIWorT60ONWic61uBYv0=
@@ -448,6 +450,8 @@ github.com/twpayne/go-geom v1.6.1 h1:iLE+Opv0Ihm/ABIcvQFGIiFBXd76oBIar9drAwHFhR4
 github.com/twpayne/go-geom v1.6.1/go.mod h1:Kr+Nly6BswFsKM5sd31YaoWS5PeDDH2NftJTK7Gd028=
 github.com/wI2L/jsondiff v0.7.2 h1:N2XQGmLfzWsGHtxTD39w0yk3apY79/ELkpwFma6xyzo=
 github.com/wI2L/jsondiff v0.7.2/go.mod h1:Zdt4N1mCiYbmXT6GYpUbea4MgkaVrHEAlODOZNgEYWU=
+github.com/webview/webview_go v0.0.0-20240831120633-6173450d4dd6 h1:VQpB2SpK88C6B5lPHTuSZKb2Qee1QWwiFlC5CKY4AW0=
+github.com/webview/webview_go v0.0.0-20240831120633-6173450d4dd6/go.mod h1:yE65LFCeWf4kyWD5re+h4XNvOHJEXOCOuJZ4v8l5sgk=
 github.com/whosonfirst/go-ioutil v1.0.2 h1:+GJPfa42OFn5A+5yJSc5jQTQIkNV3/MhYyg4pavdrC8=
 github.com/whosonfirst/go-ioutil v1.0.2/go.mod h1:2dS1vWdAIkiHDvDF8fYyjv6k2NISmwaIjJJeEDBEdvg=
 github.com/whosonfirst/go-reader-github/v2 v2.0.5 h1:9UH0hc2owPq8B9l+Q8TLN1RG0BbIloVekONsDaHahAQ=
@@ -553,6 +557,7 @@ golang.org/x/sys v0.0.0-20210423082822-04245dca01da/go.mod h1:h1NjWce9XRLGQEsW7w
 golang.org/x/sys v0.0.0-20210615035016-665e8c7367d1/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.0.0-20220715151400-c0bba94af5f8/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.0.0-20220811171246-fbc7d0a398ab/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
+golang.org/x/sys v0.1.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
 golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=

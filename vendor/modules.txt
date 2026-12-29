@@ -914,6 +914,9 @@ github.com/pjbgf/sha1cd
 github.com/pjbgf/sha1cd/internal
 github.com/pjbgf/sha1cd/internal/cpu
 github.com/pjbgf/sha1cd/ubc
+# github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c
+## explicit; go 1.14
+github.com/pkg/browser
 # github.com/pkg/errors v0.9.1
 ## explicit
 github.com/pkg/errors
@@ -991,6 +994,9 @@ github.com/sfomuseum/go-geojson-geotag/v2
 # github.com/sfomuseum/go-parquet v0.6.2
 ## explicit; go 1.27.0
 github.com/sfomuseum/go-parquet
+# github.com/sfomuseum/go-www-show/v2 v2.1.0
+## explicit; go 1.25.0
+github.com/sfomuseum/go-www-show/v2
 # github.com/sfomuseum/id v1.0.0
 ## explicit; go 1.27.4
 github.com/sfomuseum/id
@@ -1075,6 +1081,13 @@ github.com/tidwall/sjson
 github.com/twpayne/go-geom
 github.com/twpayne/go-geom/encoding/wkb
 github.com/twpayne/go-geom/encoding/wkbcommon
+# github.com/webview/webview_go v0.0.0-20240831120633-6173450d4dd6
+## explicit; go 1.13
+github.com/webview/webview_go
+github.com/webview/webview_go/libs/mswebview2
+github.com/webview/webview_go/libs/mswebview2/include
+github.com/webview/webview_go/libs/webview
+github.com/webview/webview_go/libs/webview/include
 # github.com/whosonfirst/go-ioutil v1.0.2
 ## explicit; go 1.16
 github.com/whosonfirst/go-ioutil
@@ -1138,7 +1151,6 @@ github.com/whosonfirst/go-whosonfirst/v5/names
 github.com/whosonfirst/go-whosonfirst/v5/names/tags
 github.com/whosonfirst/go-whosonfirst/v5/parquet
 github.com/whosonfirst/go-whosonfirst/v5/placetypes
-github.com/whosonfirst/go-whosonfirst/v5/placetypes/draw
 github.com/whosonfirst/go-whosonfirst/v5/reader
 github.com/whosonfirst/go-whosonfirst/v5/sources
 github.com/whosonfirst/go-whosonfirst/v5/spatial

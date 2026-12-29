@@ -10,6 +10,7 @@ require (
 	github.com/aaronland/gocloud v1.3.8
 	github.com/aws/aws-lambda-go v1.55.1
 	github.com/corona10/goimagehash v1.1.0
+	github.com/goccy/go-graphviz v0.2.10
 	github.com/jtacoma/uritemplates v1.0.0
 	github.com/mitchellh/go-wordwrap v1.0.1
 	github.com/neurosnap/sentences v1.1.2
@@ -19,6 +20,7 @@ require (
 	github.com/sfomuseum/go-edtf-http v0.0.5
 	github.com/sfomuseum/go-flags v0.12.1
 	github.com/sfomuseum/go-geojson-geotag/v2 v2.0.0
+	github.com/sfomuseum/go-www-show/v2 v2.1.0
 	github.com/tidwall/gjson v1.22.2
 	github.com/tidwall/pretty v1.4.0
 	github.com/tidwall/sjson v1.2.12
@@ -119,7 +121,6 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
-	github.com/goccy/go-graphviz v0.2.10 // indirect
 	github.com/goccy/go-json v0.11.2 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
@@ -159,6 +160,7 @@ require (
 	github.com/peterstace/simplefeatures v0.60.0 // indirect
 	github.com/pierrec/lz4/v4 v4.1.35 // indirect
 	github.com/pjbgf/sha1cd v0.8.0 // indirect
+	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
 	github.com/prometheus/client_golang v1.23.2 // indirect
@@ -181,6 +183,7 @@ require (
 	github.com/tidwall/match v1.2.3 // indirect
 	github.com/tidwall/rtree v1.3.1 // indirect
 	github.com/twpayne/go-geom v1.6.1 // indirect
+	github.com/webview/webview_go v0.0.0-20240831120633-6173450d4dd6 // indirect
 	github.com/whosonfirst/go-rfc-5646 v0.1.0 // indirect
 	github.com/whosonfirst/go-sanitize v1.0.0 // indirect
 	github.com/whosonfirst/go-whosonfirst/v4 v4.13.1 // indirect

@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{{.Title}}</title>
+  <style>
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      margin: 1rem;
+      color: #111827;
+    }
+    nav {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    a {
+      color: #1d4ed8;
+    }
+    svg {
+      max-width: 100%;
+      height: auto;
+    }
+    .meta {
+      font-size: 0.85rem;
+      color: #4b5563;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">Index</a>
+    <strong>{{.Title}}</strong>
+    <a href="/id/{{.ID}}?depth={{.Depth}}&children={{.ChildrenToggle}}">{{.ChildrenLabel}}</a>
+    <a href="/id/{{.ID}}?depth={{.DepthMinus}}&children={{.IncludeChildren}}">Depth -</a>
+    <a href="/id/{{.ID}}?depth={{.DepthPlus}}&children={{.IncludeChildren}}">Depth +</a>
+    <a href="/raw/{{.ID}}">Raw GeoJSON</a>
+  </nav>
+  <div class="meta">
+    Solid black = <code>wof:parent_id</code> &nbsp;|&nbsp;
+    Blue arrow = <code>wof:superseded_by</code> &nbsp;|&nbsp;
+    Slate dashed = <code>wof:supersedes</code> &nbsp;|&nbsp;
+    Solid border = current, dashed = inactive, red = missing/deprecated.
+    Click any node to re-center.
+  </div>
+  {{.SVG}}
+</body>
+</html>
