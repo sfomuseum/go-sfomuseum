@@ -1,7 +1,7 @@
 package geotag
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"testing"
 
@@ -22,8 +22,7 @@ func TestGeotagDepiction(t *testing.T) {
 
 	var f *geojson.GeotagFeature
 
-	dec := json.NewDecoder(r)
-	err = dec.Decode(&f)
+	err = json.UnmarshalRead(r, &f)
 
 	if err != nil {
 		t.Fatalf("Failed to decode %s, %v", rel_path, err)

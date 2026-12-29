@@ -3,7 +3,7 @@ package georeference
 import (
 	"context"
 	"crypto/md5"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"slices"

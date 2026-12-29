@@ -5,7 +5,7 @@ package custom
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -51,8 +51,7 @@ func ReadCustomProperties(ctx context.Context, r reader.Reader, id int64) (map[s
 
 	var props_map map[string]any
 
-	dec := json.NewDecoder(props_fh)
-	err = dec.Decode(&props_map)
+	err = json.UnmarshalRead(props_fh, &props_map)
 
 	if err != nil {
 		return nil, fmt.Errorf("Failed to decode custom properties for %d, %w", id, err)

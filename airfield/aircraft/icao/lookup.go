@@ -2,7 +2,7 @@ package icao
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +20,7 @@ import (
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -67,10 +68,21 @@ func NewICAOLookup(ctx context.Context, uri string) (aircraft.AircraftLookup, er
 
 	case "github":
 
-		rsp, err := http.Get(DATA_GITHUB)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, DATA_GITHUB, nil)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to create request for remote data from Github, %w", err)
+		}
+
+		rsp, err := http.DefaultClient.Do(req)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load remote data from Github, %w", err)
+		}
+
+		if rsp.StatusCode != http.StatusOK {
+			rsp.Body.Close()
+			return nil, fmt.Errorf("Failed to load remote data from Github, status %d", rsp.StatusCode)
 		}
 
 		lookup_func := NewICAOLookupFuncWithReader(ctx, rsp.Body)
@@ -100,8 +112,7 @@ func NewICAOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ICAOLooku
 
 		var aircraft []*Aircraft
 
-		dec := json.NewDecoder(r)
-		err := dec.Decode(&aircraft)
+		err := json.UnmarshalRead(r, &aircraft)
 
 		if err != nil {
 			lookup_init_err = err
@@ -114,6 +125,7 @@ func NewICAOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ICAOLooku
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -191,6 +203,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Aircraft) error {
 		data.Designator,
 		data.ManufacturerCode,
 	}
+
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
 
 	for _, code := range possible_codes {
 

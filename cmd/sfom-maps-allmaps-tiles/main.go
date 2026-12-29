@@ -35,6 +35,7 @@ drwxr-xr-x  7 asc  staff    224 Mar 11 10:44 15
 */
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
@@ -158,16 +159,13 @@ func main() {
 	defer rsp.Body.Close()
 
 	allmaps_im := fmt.Sprintf("%s.jpg", image_id)
-	allmaps_sh := fmt.Sprintf("%s.sh", image_id)
 	warped_im := fmt.Sprintf("%s_%s-warped.tif", image_id, annotation_id)
 
 	allmaps_im = filepath.Join(cwd, allmaps_im)
-	allmaps_sh = filepath.Join(cwd, allmaps_sh)
 	warped_im = filepath.Join(cwd, warped_im)
 
 	slog.Info("Allmaps image", "path", allmaps_im)
 	slog.Info("Warped image", "path", warped_im)
-	slog.Info("Allmaps script", "path", allmaps_sh)
 
 	wr, err := os.OpenFile(allmaps_im, os.O_RDWR|os.O_CREATE, 0644)
 
@@ -200,31 +198,49 @@ func main() {
 	// annotations data format and using that (and the GCPs it defines) to
 	// generate the gdal_translate command. But not today...
 
-	sh, err := os.OpenFile(allmaps_sh, os.O_RDWR|os.O_CREATE, 0644)
+	// Fetch annotation JSON via HTTP instead of interpolating map_url into a shell command.
+	ann_req, err := http.NewRequestWithContext(ctx, http.MethodGet, map_url, nil)
 
 	if err != nil {
-		log.Fatalf("Failed to open %s for writing, %v", allmaps_sh, err)
+		log.Fatalf("Failed to create request for %s, %v", map_url, err)
 	}
 
-	l1 := fmt.Sprintf("curl -s %s | allmaps script geotiff | bash\n", map_url)
-	l2 := fmt.Sprintf("gdal2tiles.py %s\n", warped_im)
-
-	sh.Write([]byte(l1))
-	sh.Write([]byte(l2))
-
-	err = sh.Close()
+	ann_rsp, err := http.DefaultClient.Do(ann_req)
 
 	if err != nil {
-		log.Fatalf("Failed to close %s after writing, %v", allmaps_sh, err)
+		log.Fatalf("Failed to fetch %s, %v", map_url, err)
 	}
 
-	defer os.Remove(allmaps_sh)
+	defer ann_rsp.Body.Close()
 
-	cmd := exec.Command("sh", allmaps_sh)
-	err = cmd.Run()
+	if ann_rsp.StatusCode != http.StatusOK {
+		log.Fatalf("Unexpected status code %d fetching %s", ann_rsp.StatusCode, map_url)
+	}
+
+	allmaps_cmd := exec.CommandContext(ctx, "allmaps", "script", "geotiff")
+	allmaps_cmd.Stdin = ann_rsp.Body
+
+	script_out, err := allmaps_cmd.Output()
 
 	if err != nil {
-		log.Fatalf("Failed to run %s command, %v", allmaps_sh, err)
+		log.Fatalf("Failed to generate geotiff script for %s, %v", map_url, err)
+	}
+
+	bash_cmd := exec.CommandContext(ctx, "bash")
+	bash_cmd.Stdin = bytes.NewReader(script_out)
+
+	err = bash_cmd.Run()
+
+	if err != nil {
+		log.Fatalf("Failed to run allmaps geotiff script, %v", err)
+	}
+
+	tiles_cmd := exec.CommandContext(ctx, "gdal2tiles.py", warped_im)
+
+	err = tiles_cmd.Run()
+
+	if err != nil {
+		log.Fatalf("Failed to run gdal2tiles.py, %v", err)
 	}
 
 	// END OF do all the gdal things

@@ -167,25 +167,27 @@ func ChoosePointInPolygonCandidateStrict(ctx context.Context, spatial_r reader.R
 
 		load_feature := func(p_id int64) []byte {
 
-			var p_body []byte
-
 			v, exists := features.Load(p_id)
 
 			if exists {
-				p_body = v.([]byte)
-			} else {
+				p_body, ok := v.([]byte)
 
-				v, err := wof_reader.LoadBytes(ctx, spatial_r, p_id)
-
-				if err != nil {
-					logger.Error("Failed to load parent record", "parent id", p_id, "error", err)
-				} else {
-					p_body = v
+				if !ok {
+					return nil
 				}
 
-				features.Store(p_id, v)
+				return p_body
 			}
 
+			p_body, err := wof_reader.LoadBytes(ctx, spatial_r, p_id)
+
+			if err != nil {
+				logger.Error("Failed to load parent record", "parent id", p_id, "error", err)
+				features.Store(p_id, []byte(nil))
+				return nil
+			}
+
+			features.Store(p_id, p_body)
 			return p_body
 		}
 

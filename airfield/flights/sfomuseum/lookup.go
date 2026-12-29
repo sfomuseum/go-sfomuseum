@@ -2,7 +2,7 @@ package sfomuseum
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/url"
@@ -20,6 +20,7 @@ import (
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -85,8 +86,7 @@ func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) Flig
 
 	var flights_list []*Flight
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&flights_list)
+	err := json.UnmarshalRead(r, &flights_list)
 
 	if err != nil {
 
@@ -112,6 +112,7 @@ func NewSFOMuseumLookupFuncWithFlights(ctx context.Context, flights_list []*Flig
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -206,6 +207,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Flight) error {
 		str_sfomid,
 	}
 
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
+
 	for _, code := range possible_codes {
 
 		if code == "" {
@@ -257,10 +261,9 @@ func CompileFlightsData(ctx context.Context, iterator_uri string, iterator_sourc
 			return nil, err
 		}
 
-		defer rec.Body.Close()
-
 		select {
 		case <-ctx.Done():
+			rec.Body.Close()
 			continue
 		default:
 			// pass
@@ -269,14 +272,16 @@ func CompileFlightsData(ctx context.Context, iterator_uri string, iterator_sourc
 		_, uri_args, err := uri.ParseURI(rec.Path)
 
 		if err != nil {
+			rec.Body.Close()
 			return nil, fmt.Errorf("Failed to parse %s, %w", rec.Path, err)
 		}
 
 		if uri_args.IsAlternate {
+			rec.Body.Close()
 			continue
 		}
 
-		body, err := io.ReadAll(rec.Body)
+		body, err := rec.ReadAllAndClose()
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed load feature from %s, %w", rec.Path, err)

@@ -1,7 +1,7 @@
 package api
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 
 	"github.com/aaronland/go-http/v5/sanitize"
@@ -35,8 +35,7 @@ func ToEDTFStringHandler() (http.HandlerFunc, error) {
 
 		rsp.Header().Set("Content-Type", "application/json")
 
-		enc := json.NewEncoder(rsp)
-		err = enc.Encode(edtf_str)
+		err = json.MarshalWrite(rsp, edtf_str)
 
 		if err != nil {
 			http.Error(rsp, err.Error(), http.StatusInternalServerError)

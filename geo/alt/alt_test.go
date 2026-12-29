@@ -2,7 +2,7 @@ package alt
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"testing"
 )
@@ -40,8 +40,7 @@ func TestFormatAltFeature(t *testing.T) {
 
 	var f *WhosOnFirstAltFeature
 
-	dec := json.NewDecoder(r)
-	err = dec.Decode(&f)
+	err = json.UnmarshalRead(r, &f)
 
 	if err != nil {
 		t.Fatalf("Failed to decode %s, %v", rel_path, err)

@@ -10,7 +10,8 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"flag"
 	"log"
 	"os"
@@ -49,7 +50,9 @@ func main() {
 		Photos: photos,
 	}
 
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent(" ", " ")
-	enc.Encode(archive)
+	err := json.MarshalWrite(os.Stdout, archive, jsontext.WithIndentPrefix(" "), jsontext.WithIndent(" "))
+
+	if err != nil {
+		log.Fatalf("Failed to encode archive, %v", err)
+	}
 }

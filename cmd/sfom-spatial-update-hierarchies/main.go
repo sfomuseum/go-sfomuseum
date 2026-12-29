@@ -25,7 +25,9 @@ func main() {
 
 	fs := repip.DefaultFlagSet()
 
-	if err := fs.Parse(os.Args[1:]); err != nil {
+	err := fs.Parse(os.Args[1:])
+
+	if err != nil {
 		log.Fatalf("Failed to parse flags, %v", err)
 	}
 
@@ -105,11 +107,15 @@ func main() {
 		opts.Writer = wr
 	}
 
-	if err := repip.RunWithOptions(ctx, opts); err != nil {
+	err = repip.RunWithOptions(ctx, opts)
+
+	if err != nil {
 		log.Fatalf("Failed to run update hierarchy tool, %v", err)
 	}
 
-	if err := writers.Close(ctx); err != nil {
+	err = writers.Close(ctx)
+
+	if err != nil {
 		log.Fatalf("Failed to close writers, %v", err)
 	}
 }

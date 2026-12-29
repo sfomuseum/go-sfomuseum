@@ -3,7 +3,7 @@ package campus
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"log/slog"
@@ -61,8 +61,7 @@ func (c *Complex) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 // AsJSON encodes the complex as JSON and writes it to wr.
 func (c *Complex) AsJSON(ctx context.Context, wr io.Writer) error {
 
-	enc := json.NewEncoder(wr)
-	return enc.Encode(c)
+	return json.MarshalWrite(wr, c)
 }
 
 // AsGeoJSONLayers loads GeoJSON features for all descendants of the complex using r

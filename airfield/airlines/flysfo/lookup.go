@@ -2,7 +2,8 @@ package flysfo
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -57,7 +59,7 @@ func NewFlySFOLookup(ctx context.Context, uri string) (airlines.AirlinesLookup, 
 	var source string
 
 	switch u.Host {
-	case "sfomuseum":
+	case "flysfo":
 		source = u.Path
 	default:
 		source = u.Host
@@ -66,10 +68,21 @@ func NewFlySFOLookup(ctx context.Context, uri string) (airlines.AirlinesLookup, 
 	switch source {
 	case "github":
 
-		rsp, err := http.Get(DATA_GITHUB)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, DATA_GITHUB, nil)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to create request for remote data from Github, %w", err)
+		}
+
+		rsp, err := http.DefaultClient.Do(req)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load remote data from Github, %w", err)
+		}
+
+		if rsp.StatusCode != http.StatusOK {
+			rsp.Body.Close()
+			return nil, fmt.Errorf("Failed to load remote data from Github, status %d", rsp.StatusCode)
 		}
 
 		lookup_func := NewFlySFOLookupFuncWithReader(ctx, rsp.Body)
@@ -97,8 +110,8 @@ func NewFlySFOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) FlySFOL
 
 	var airlines_list []*Airline
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&airlines_list)
+	dec := jsontext.NewDecoder(r)
+	err := json.UnmarshalDecode(dec, &airlines_list)
 
 	if err != nil {
 
@@ -124,6 +137,7 @@ func NewFlySFOLookupFuncWithAirlines(ctx context.Context, airlines_list []*Airli
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -204,6 +218,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Airline) error {
 		data.ICAOCode,
 		str_wofid,
 	}
+
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
 
 	for _, code := range possible_codes {
 

@@ -2,7 +2,8 @@ package gates
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,6 +24,7 @@ const DATA_JSON string = "gates.json"
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -76,10 +78,21 @@ func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 	case "github":
 
 		data_url := fmt.Sprintf("https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-architecture/main/data/%s", DATA_JSON)
-		rsp, err := http.Get(data_url)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, data_url, nil)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to create request for remote data from Github, %w", err)
+		}
+
+		rsp, err := http.DefaultClient.Do(req)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load remote data from Github, %w", err)
+		}
+
+		if rsp.StatusCode != http.StatusOK {
+			rsp.Body.Close()
+			return nil, fmt.Errorf("Failed to load remote data from Github, status %d", rsp.StatusCode)
 		}
 
 		lookup_func := NewLookupFuncWithReader(ctx, rsp.Body)
@@ -107,8 +120,8 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GatesLookupFu
 
 	var gates_list []*Gate
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&gates_list)
+	dec := jsontext.NewDecoder(r)
+	err := json.UnmarshalDecode(dec, &gates_list)
 
 	if err != nil {
 
@@ -134,6 +147,7 @@ func NewLookupFuncWithGates(ctx context.Context, gates_list []*Gate) GatesLookup
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -246,6 +260,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Gate) error {
 		data.Name,
 		str_wofid,
 	}
+
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
 
 	for _, code := range possible_codes {
 

@@ -2,7 +2,7 @@ package exhibitions
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,6 +19,7 @@ import (
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -71,10 +72,21 @@ func NewLookup(ctx context.Context, uri string) (curatorial.Lookup, error) {
 	case "github":
 
 		data_url := "https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-curatorial/main/data/exhibitions.json"
-		rsp, err := http.Get(data_url)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, data_url, nil)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to create request for remote data from Github, %w", err)
+		}
+
+		rsp, err := http.DefaultClient.Do(req)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load remote data from Github, %w", err)
+		}
+
+		if rsp.StatusCode != http.StatusOK {
+			rsp.Body.Close()
+			return nil, fmt.Errorf("Failed to load remote data from Github, status %d", rsp.StatusCode)
 		}
 
 		lookup_func := NewLookupFuncWithReader(ctx, rsp.Body)
@@ -102,8 +114,7 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ExhibitionsLo
 
 	var exhibitions_list []*Exhibition
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&exhibitions_list)
+	err := json.UnmarshalRead(r, &exhibitions_list)
 
 	if err != nil {
 
@@ -129,6 +140,7 @@ func NewLookupFuncWithExhibitions(ctx context.Context, exhibitions_list []*Exhib
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -229,6 +241,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Exhibition) error {
 		str_wwwid := strconv.FormatInt(data.SFOMuseumWWWId, 10)
 		possible_codes = append(possible_codes, fmt.Sprintf("sfomuseum_www:exhibition_id=%s", str_wwwid))
 	}
+
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
 
 	for _, code := range possible_codes {
 

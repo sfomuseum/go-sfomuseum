@@ -2,7 +2,8 @@ package terminals
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	_ "log"
@@ -24,6 +25,7 @@ const DATA_JSON string = "terminals.json"
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -77,10 +79,21 @@ func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 	case "github":
 
 		data_url := fmt.Sprintf("https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-architecture/main/data/%s", DATA_JSON)
-		rsp, err := http.Get(data_url)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, data_url, nil)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to create request for remote data from Github, %w", err)
+		}
+
+		rsp, err := http.DefaultClient.Do(req)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load remote data from Github, %w", err)
+		}
+
+		if rsp.StatusCode != http.StatusOK {
+			rsp.Body.Close()
+			return nil, fmt.Errorf("Failed to load remote data from Github, status %d", rsp.StatusCode)
 		}
 
 		lookup_func := NewLookupFuncWithReader(ctx, rsp.Body)
@@ -108,8 +121,8 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) TerminalsLook
 
 	var terminals_list []*Terminal
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&terminals_list)
+	dec := jsontext.NewDecoder(r)
+	err := json.UnmarshalDecode(dec, &terminals_list)
 
 	if err != nil {
 
@@ -135,6 +148,7 @@ func NewLookupFuncWithTerminals(ctx context.Context, terminals_list []*Terminal)
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -259,6 +273,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Terminal) error {
 	if data.SFOMuseumId != "" {
 		possible_codes = append(possible_codes, data.SFOMuseumId)
 	}
+
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
 
 	for _, code := range possible_codes {
 

@@ -2,7 +2,7 @@ package add
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 
@@ -14,8 +14,7 @@ func runCommandLine(ctx context.Context, opts *geotag.AddGeotagDepictionOptions)
 
 	var f *geojson.GeotagFeature
 
-	dec := json.NewDecoder(os.Stdin)
-	err := dec.Decode(&f)
+	err := json.UnmarshalRead(os.Stdin, &f)
 
 	if err != nil {
 		return fmt.Errorf("Failed to decode geotag feature, %v", err)

@@ -8,10 +8,10 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -85,13 +85,12 @@ func main() {
 			log.Fatalf("Iterator yielded an error, %v", err)
 		}
 
-		defer rec.Body.Close()
-
 		if filepath.Ext(rec.Path) != ".geojson" {
+			rec.Body.Close()
 			continue
 		}
 
-		body, err := io.ReadAll(rec.Body)
+		body, err := rec.ReadAllAndClose()
 
 		if err != nil {
 			log.Fatal(err)
@@ -103,13 +102,8 @@ func main() {
 			log.Fatalf("Failed to derive year label for %s, %v", rec.Path, err)
 		}
 
-		if len(exclude) > 0 {
-
-			for _, e := range exclude {
-				if label == e {
-					continue
-				}
-			}
+		if slices.Contains(exclude, label) {
+			continue
 		}
 
 		year_label, err := maps.DeriveYearLabel(body)

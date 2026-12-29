@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"flag"
-	"io"
 	"log"
 	"log/slog"
 	"net/url"
@@ -141,19 +140,19 @@ func main() {
 			log.Fatalf("Failed to iterate, %v", err)
 		}
 
-		defer rec.Body.Close()
-
 		_, uri_args, err := uri.ParseURI(rec.Path)
 
 		if err != nil {
+			rec.Body.Close()
 			log.Fatalf("Failed to parse %s, %v", rec.Path, err)
 		}
 
 		if uri_args.IsAlternate {
+			rec.Body.Close()
 			continue
 		}
 
-		body, err := io.ReadAll(rec.Body)
+		body, err := rec.ReadAllAndClose()
 
 		if err != nil {
 			log.Fatalf("Failed to read %s, %v", rec.Path, err)

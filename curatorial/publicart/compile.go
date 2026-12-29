@@ -3,7 +3,6 @@ package publicart
 import (
 	"context"
 	"fmt"
-	"io"
 
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
@@ -29,11 +28,10 @@ func CompilePublicArtWorksData(ctx context.Context, iterator_uri string, iterato
 			return nil, err
 		}
 
-		defer rec.Body.Close()
-
 		select {
 		case <-ctx.Done():
-			break
+			rec.Body.Close()
+			return nil, ctx.Err()
 		default:
 			// pass
 		}
@@ -41,14 +39,16 @@ func CompilePublicArtWorksData(ctx context.Context, iterator_uri string, iterato
 		_, uri_args, err := uri.ParseURI(rec.Path)
 
 		if err != nil {
+			rec.Body.Close()
 			return nil, fmt.Errorf("Failed to parse %s, %w", rec.Path, err)
 		}
 
 		if uri_args.IsAlternate {
+			rec.Body.Close()
 			continue
 		}
 
-		body, err := io.ReadAll(rec.Body)
+		body, err := rec.ReadAllAndClose()
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to read '%s', %w", rec.Path, err)

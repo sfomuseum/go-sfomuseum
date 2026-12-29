@@ -3,7 +3,6 @@ package flysfo
 import (
 	"context"
 	"fmt"
-	"io"
 	"log"
 	"sync"
 
@@ -34,10 +33,9 @@ func CompileAirlinesData(ctx context.Context, iterator_uri string, iterator_sour
 			return nil, err
 		}
 
-		defer rec.Body.Close()
-
 		select {
 		case <-ctx.Done():
+			rec.Body.Close()
 			continue
 		default:
 			// pass
@@ -46,14 +44,16 @@ func CompileAirlinesData(ctx context.Context, iterator_uri string, iterator_sour
 		_, uri_args, err := uri.ParseURI(rec.Path)
 
 		if err != nil {
+			rec.Body.Close()
 			return nil, fmt.Errorf("Failed to parse %s, %w", rec.Path, err)
 		}
 
 		if uri_args.IsAlternate {
+			rec.Body.Close()
 			continue
 		}
 
-		body, err := io.ReadAll(rec.Body)
+		body, err := rec.ReadAllAndClose()
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to read %s, %w", rec.Path, err)

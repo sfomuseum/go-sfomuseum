@@ -1,6 +1,7 @@
 package allmaps
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"sync"
@@ -23,6 +24,10 @@ func fetchURL(allmaps_url string) ([]byte, error) {
 	}
 
 	defer rsp.Body.Close()
+
+	if rsp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status code %d fetching %s", rsp.StatusCode, allmaps_url)
+	}
 
 	body, err := io.ReadAll(rsp.Body)
 

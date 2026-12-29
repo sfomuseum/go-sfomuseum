@@ -5,7 +5,7 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"log"
@@ -30,8 +30,7 @@ func main() {
 
 	var f *geojson.GeotagFeature
 
-	dec := json.NewDecoder(os.Stdin)
-	err := dec.Decode(&f)
+	err := json.UnmarshalRead(os.Stdin, &f)
 
 	if err != nil {
 		log.Fatalf("Failed to decode geotag feature, %v", err)
@@ -42,8 +41,7 @@ func main() {
 		Feature:     f,
 	}
 
-	enc := json.NewEncoder(os.Stdout)
-	err = enc.Encode(update)
+	err = json.MarshalWrite(os.Stdout, update)
 
 	if err != nil {
 		log.Fatalf("Failed to encode depiction update feature, %v", err)

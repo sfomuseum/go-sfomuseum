@@ -66,7 +66,7 @@ func main() {
 			log.Fatal(err)
 		}
 
-		defer rec.Body.Close()
+		rec.Body.Close()
 
 		id, uri_args, err := uri.ParseURI(rec.Path)
 

@@ -3,7 +3,7 @@ package geotag
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -311,7 +311,7 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 			target_id := target_rsp.Int()
 
 			if target_id > -1 && !slices.Contains(subject_wof_target, target_id) {
-				subject_wof_camera = append(subject_wof_target, target_id)
+				subject_wof_target = append(subject_wof_target, target_id)
 			}
 		}
 	}

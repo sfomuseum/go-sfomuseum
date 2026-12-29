@@ -2,7 +2,7 @@ package walk
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	_ "log"
 	"sync"
@@ -38,9 +38,12 @@ type WalkMediaCallbackFunc func(ctx context.Context, media []byte) error
 // opts.Callback concurrently for each Photo matching opts.QuerySet.
 func WalkMediaWithCallback(ctx context.Context, opts *WalkWithCallbackOptions, media_fh io.Reader) error {
 
-	err_ch := make(chan error)
+	walk_ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	err_ch := make(chan error, 1)
 	media_ch := make(chan []byte)
-	done_ch := make(chan bool)
+	done_ch := make(chan bool, 1)
 
 	walk_opts := &WalkOptions{
 		DoneChannel:  done_ch,
@@ -49,16 +52,30 @@ func WalkMediaWithCallback(ctx context.Context, opts *WalkWithCallbackOptions, m
 		QuerySet:     opts.QuerySet,
 	}
 
-	go WalkMedia(ctx, walk_opts, media_fh)
+	go WalkMedia(walk_ctx, walk_opts, media_fh)
 
 	walking := true
 	wg := new(sync.WaitGroup)
+	cb_done := make(chan struct{})
+	waiting_callbacks := false
 
 	for {
+		if !walking && !waiting_callbacks {
+			waiting_callbacks = true
+
+			go func() {
+				wg.Wait()
+				close(cb_done)
+			}()
+		}
+
 		select {
 		case <-done_ch:
 			walking = false
+		case <-cb_done:
+			return nil
 		case err := <-err_ch:
+			cancel()
 			return err
 		case body := <-media_ch:
 
@@ -68,23 +85,18 @@ func WalkMediaWithCallback(ctx context.Context, opts *WalkWithCallbackOptions, m
 
 				defer wg.Done()
 
-				err := opts.Callback(ctx, body)
+				err := opts.Callback(walk_ctx, body)
 
 				if err != nil {
-					err_ch <- err
+					select {
+					case err_ch <- err:
+					case <-walk_ctx.Done():
+					}
 				}
 
 			}(body)
-
-		}
-
-		if !walking {
-			break
 		}
 	}
-
-	wg.Wait()
-	return nil
 }
 
 // WalkMedia decodes an Instagram media archive from 'media_fh' and emits each Photo
@@ -98,11 +110,13 @@ func WalkMedia(ctx context.Context, opts *WalkOptions, media_fh io.Reader) {
 
 	var archive media.Archive
 
-	dec := json.NewDecoder(media_fh)
-	err := dec.Decode(&archive)
+	err := json.UnmarshalRead(media_fh, &archive)
 
 	if err != nil {
-		opts.ErrorChannel <- err
+		select {
+		case opts.ErrorChannel <- err:
+		case <-ctx.Done():
+		}
 		return
 	}
 
@@ -110,7 +124,7 @@ func WalkMedia(ctx context.Context, opts *WalkOptions, media_fh io.Reader) {
 
 		select {
 		case <-ctx.Done():
-			break
+			return
 		default:
 			// pass
 		}
@@ -118,7 +132,11 @@ func WalkMedia(ctx context.Context, opts *WalkOptions, media_fh io.Reader) {
 		ph_body, err := json.Marshal(ph)
 
 		if err != nil {
-			opts.ErrorChannel <- err
+			select {
+			case opts.ErrorChannel <- err:
+			case <-ctx.Done():
+				return
+			}
 			continue
 		}
 
@@ -127,8 +145,11 @@ func WalkMedia(ctx context.Context, opts *WalkOptions, media_fh io.Reader) {
 			matches, err := query.Matches(ctx, opts.QuerySet, ph_body)
 
 			if err != nil {
-
-				opts.ErrorChannel <- err
+				select {
+				case opts.ErrorChannel <- err:
+				case <-ctx.Done():
+					return
+				}
 				continue
 			}
 
@@ -137,7 +158,11 @@ func WalkMedia(ctx context.Context, opts *WalkOptions, media_fh io.Reader) {
 			}
 		}
 
-		opts.MediaChannel <- ph_body
+		select {
+		case opts.MediaChannel <- ph_body:
+		case <-ctx.Done():
+			return
+		}
 	}
 
 }

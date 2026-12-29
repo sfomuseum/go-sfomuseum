@@ -6,13 +6,13 @@ import (
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -100,13 +100,12 @@ func main() {
 			log.Fatalf("Iterator reported an error, %v", err)
 		}
 
-		defer rec.Body.Close()
-
 		if filepath.Ext(rec.Path) != ".geojson" {
+			rec.Body.Close()
 			continue
 		}
 
-		body, err := io.ReadAll(rec.Body)
+		body, err := rec.ReadAllAndClose()
 
 		if err != nil {
 			log.Fatalf("Failed to read data for %s, %v", rec.Path, err)
@@ -135,13 +134,8 @@ func main() {
 			log.Fatalf("Failed to derive year label for %s, %v", rec.Path, err)
 		}
 
-		if len(exclude) > 0 {
-
-			for _, e := range exclude {
-				if label == e {
-					continue
-				}
-			}
+		if slices.Contains(exclude, label) {
+			continue
 		}
 
 		// START OF deprecate this...

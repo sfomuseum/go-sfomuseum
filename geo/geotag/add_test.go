@@ -1,12 +1,16 @@
 package geotag
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	geojson "github.com/sfomuseum/go-geojson-geotag/v2"
@@ -139,12 +143,203 @@ func TestUpdateDepiction(t *testing.T) {
 		t.Fatalf("Failed to unmarshal update, %v", err)
 	}
 
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", " ")
-
-	err = enc.Encode(tmp)
+	err = json.MarshalWrite(os.Stdout, tmp, jsontext.WithIndent(" "))
 
 	if err != nil {
 		t.Fatalf("Failed to encode update, %v", err)
+	}
+}
+
+type memReader struct {
+	reader.Reader
+	records map[string][]byte
+}
+
+func (r *memReader) Read(ctx context.Context, uri string) (io.ReadSeekCloser, error) {
+
+	body, ok := r.records[uri]
+
+	if !ok {
+		return nil, errors.New("not found")
+	}
+
+	return &nopReadSeekCloser{Reader: bytes.NewReader(body)}, nil
+}
+
+type nopReadSeekCloser struct {
+	*bytes.Reader
+}
+
+func (n *nopReadSeekCloser) Close() error {
+	return nil
+}
+
+func TestAddGeotagDepictionPreservesCameraAndTarget(t *testing.T) {
+
+	ctx := context.Background()
+
+	geotag_body := []byte(`{
+		"type": "Feature",
+		"properties": {
+			"geotag:angle": 60,
+			"geotag:bearing": -15,
+			"geotag:distance": 78,
+			"geotag:camera": {
+				"wof:parent_id": 200,
+				"wof:hierarchy": [{"campus_id": 10, "terminal_id": 200}]
+			},
+			"geotag:target": {
+				"wof:parent_id": 300,
+				"wof:hierarchy": [{"campus_id": 10, "terminal_id": 300}]
+			}
+		},
+		"geometry": {
+			"type": "GeometryCollection",
+			"geometries": [
+				{
+					"type": "Point",
+					"coordinates": [-122.390, 37.615]
+				},
+				{
+					"type": "LineString",
+					"coordinates": [
+						[-122.391, 37.616],
+						[-122.389, 37.616]
+					]
+				}
+			]
+		}
+	}`)
+
+	f, err := geojson.NewGeotagFeature(geotag_body)
+
+	if err != nil {
+		t.Fatalf("Failed to create geotag feature, %v", err)
+	}
+
+	update := &Depiction{
+		DepictionId: 1001,
+		Feature:     f,
+	}
+
+	depiction_r := &memReader{
+		records: map[string][]byte{
+			"100/1/1001.geojson": []byte(`{
+				"type": "Feature",
+				"properties": {
+					"wof:id": 1001,
+					"wof:parent_id": 500,
+					"wof:name": "Depiction 1",
+					"wof:placetype": "custom",
+					"wof:repo": "sfomuseum-data-test",
+					"wof:country": "US",
+					"wof:hierarchy": [{"campus_id": 10}]
+				},
+				"geometry": {"type": "Point", "coordinates": [-122.390, 37.615]}
+			}`),
+			"100/2/1002.geojson": []byte(`{
+				"type": "Feature",
+				"properties": {
+					"wof:id": 1002,
+					"wof:parent_id": 500,
+					"wof:name": "Depiction 2",
+					"wof:placetype": "custom",
+					"wof:repo": "sfomuseum-data-test",
+					"wof:country": "US",
+					"wof:hierarchy": [{"campus_id": 10}],
+					"geotag:camera_latitude": 37.617,
+					"geotag:camera_longitude": -122.391,
+					"geotag:whosonfirst_camera": 201,
+					"geotag:whosonfirst_target": 301
+				},
+				"geometry": {"type": "Point", "coordinates": [-122.391, 37.617]}
+			}`),
+		},
+	}
+
+	subject_r := &memReader{
+		records: map[string][]byte{
+			"500/500.geojson": []byte(`{
+				"type": "Feature",
+				"properties": {
+					"wof:id": 500,
+					"wof:parent_id": 10,
+					"wof:name": "Subject",
+					"wof:placetype": "custom",
+					"wof:repo": "sfomuseum-data-test",
+					"wof:country": "US",
+					"wof:hierarchy": [{"campus_id": 10}],
+					"geotag:depictions": [1002]
+				},
+				"geometry": {"type": "Point", "coordinates": [-122.390, 37.615]}
+			}`),
+		},
+	}
+
+	wof_r := &memReader{
+		records: map[string][]byte{
+			"200/200.geojson": []byte(`{
+				"type": "Feature",
+				"properties": {
+					"wof:id": 200,
+					"wof:name": "Camera Parent",
+					"wof:country": "US",
+					"iso:country": "US",
+					"wof:hierarchy": [{"campus_id": 10, "terminal_id": 200}]
+				},
+				"geometry": {"type": "Point", "coordinates": [-122.390, 37.615]}
+			}`),
+			"300/300.geojson": []byte(`{
+				"type": "Feature",
+				"properties": {
+					"wof:id": 300,
+					"wof:name": "Target Parent",
+					"wof:country": "US",
+					"iso:country": "US",
+					"wof:hierarchy": [{"campus_id": 10, "terminal_id": 300}]
+				},
+				"geometry": {"type": "Point", "coordinates": [-122.389, 37.616]}
+			}`),
+		},
+	}
+
+	opts := &AddGeotagDepictionOptions{
+		DepictionReader:    depiction_r,
+		SubjectReader:      subject_r,
+		WhosOnFirstReader:  wof_r,
+		DepictionWriterURI: "null://",
+		SubjectWriterURI:   "null://",
+	}
+
+	body, err := AddGeotagDepiction(ctx, opts, update)
+
+	if err != nil {
+		t.Fatalf("Failed to add geotag depiction, %v", err)
+	}
+
+	subject_rsp := gjson.GetBytes(body, "features.0")
+
+	cameras := make([]int64, 0)
+
+	for _, r := range subject_rsp.Get("properties.geotag:whosonfirst_camera").Array() {
+		cameras = append(cameras, r.Int())
+	}
+
+	targets := make([]int64, 0)
+
+	for _, r := range subject_rsp.Get("properties.geotag:whosonfirst_target").Array() {
+		targets = append(targets, r.Int())
+	}
+
+	if !slices.Contains(cameras, 200) || !slices.Contains(cameras, 201) {
+		t.Fatalf("Expected camera IDs [200 201], got %v", cameras)
+	}
+
+	if slices.Contains(cameras, 301) {
+		t.Fatalf("Unexpected target ID 301 in camera IDs: %v", cameras)
+	}
+
+	if !slices.Contains(targets, 300) || !slices.Contains(targets, 301) {
+		t.Fatalf("Expected target IDs [300 301], got %v", targets)
 	}
 }

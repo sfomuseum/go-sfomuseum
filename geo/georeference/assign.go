@@ -7,7 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/md5"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -486,8 +486,7 @@ func AssignReferences(ctx context.Context, opts *AssignReferencesOptions, depict
 
 				var f *alt.WhosOnFirstAltFeature
 
-				dec := json.NewDecoder(r)
-				err = dec.Decode(&f)
+				err = json.UnmarshalRead(r, &f)
 
 				if err != nil {
 					err_ch <- fmt.Errorf("Failed to decode depiction alt_file %s, %w", alt_uri, err)

@@ -133,7 +133,7 @@ func main() {
 			log.Fatal(err)
 		}
 
-		defer rec.Body.Close()
+		rec.Body.Close()
 
 		id, _, err := uri.ParseURI(rec.Path)
 

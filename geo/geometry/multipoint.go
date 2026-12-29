@@ -23,9 +23,9 @@ import (
 // will be used in place of a centroid derived from the feature's geometry.
 func DeriveMultiPointFromIds(ctx context.Context, r reader.Reader, ids ...int64) (orb.Geometry, error) {
 
-	done_ch := make(chan bool)
-	err_ch := make(chan error)
-	geom_ch := make(chan orb.Geometry)
+	done_ch := make(chan bool, len(ids))
+	err_ch := make(chan error, len(ids))
+	geom_ch := make(chan orb.Geometry, len(ids))
 
 	for _, id := range ids {
 

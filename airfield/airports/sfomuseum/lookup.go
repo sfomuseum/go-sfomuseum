@@ -2,7 +2,7 @@ package sfomuseum
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"log/slog"
@@ -20,6 +20,7 @@ import (
 
 var lookup_table *sync.Map
 var lookup_idx int64
+var lookup_mu sync.Mutex
 
 var lookup_init sync.Once
 var lookup_init_err error
@@ -86,10 +87,21 @@ func NewSFOMuseumLookup(ctx context.Context, uri string) (airports.AirportsLooku
 
 		slog.Debug("Create new airports lookup from github", "uri", DATA_GITHUB)
 
-		rsp, err := http.Get(DATA_GITHUB)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, DATA_GITHUB, nil)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to create request for remote data from Github, %w", err)
+		}
+
+		rsp, err := http.DefaultClient.Do(req)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load remote data from Github, %w", err)
+		}
+
+		if rsp.StatusCode != http.StatusOK {
+			rsp.Body.Close()
+			return nil, fmt.Errorf("Failed to load remote data from Github, status %d", rsp.StatusCode)
 		}
 
 		lookup_func := NewSFOMuseumLookupFuncWithReader(ctx, rsp.Body)
@@ -119,8 +131,7 @@ func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) SFOM
 
 	var airports_list []*Airport
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&airports_list)
+	err := json.UnmarshalRead(r, &airports_list)
 
 	if err != nil {
 
@@ -146,6 +157,7 @@ func NewSFOMuseumLookupFuncWithAirports(ctx context.Context, airports_list []*Ai
 
 			select {
 			case <-ctx.Done():
+				lookup_init_err = ctx.Err()
 				return
 			default:
 				// pass
@@ -256,6 +268,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Airport) error {
 		possible_codes = append(possible_codes, data.WikidataId)
 		possible_codes = append(possible_codes, fmt.Sprintf("wikidata:id=%s", data.WikidataId))
 	}
+
+	lookup_mu.Lock()
+	defer lookup_mu.Unlock()
 
 	for _, code := range possible_codes {
 

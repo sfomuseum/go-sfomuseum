@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"log"
 	"log/slog"
@@ -61,16 +61,20 @@ func main() {
 			log.Fatalf("Failed to iterate URIs, %v", err)
 		}
 
-		defer rec.Body.Close()
-
 		if filepath.Ext(rec.Path) != ".json" {
+			rec.Body.Close()
 			continue
+		}
+
+		body, err := rec.ReadAllAndClose()
+
+		if err != nil {
+			log.Fatalf("Failed to read %s, %v", rec.Path, err)
 		}
 
 		var pt *sfom_placetypes.SFOMuseumPlacetypeRecord
 
-		dec := json.NewDecoder(rec.Body)
-		err := dec.Decode(&pt)
+		err = json.Unmarshal(body, &pt)
 
 		if err != nil {
 			log.Fatalf("Failed to decode %s, %v", rec.Path, err)
@@ -140,8 +144,7 @@ func main() {
 		}
 	}
 
-	enc := json.NewEncoder(os.Stdout)
-	err = enc.Encode(new_spec)
+	err = json.MarshalWrite(os.Stdout, new_spec)
 
 	if err != nil {
 		log.Fatalf("Failed to encode spec, %v", err)

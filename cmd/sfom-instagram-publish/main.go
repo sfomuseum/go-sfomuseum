@@ -120,9 +120,8 @@ func main() {
 			log.Fatalf("Failed to open %s, %v", media_uri, err)
 		}
 
-		defer media_fh.Close()
-
 		err = walk.WalkMediaWithCallback(ctx, walk_opts, media_fh)
+		media_fh.Close()
 
 		if err != nil {
 			log.Fatalf("Failed to walk media for %s, %v", media_uri, err)

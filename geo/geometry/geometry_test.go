@@ -1,9 +1,23 @@
 package geometry
 
 import (
-	"github.com/paulmach/orb"
+	"context"
+	"errors"
+	"io"
 	"testing"
+	"time"
+
+	"github.com/paulmach/orb"
+	"github.com/whosonfirst/go-reader/v2"
 )
+
+type failingReader struct {
+	reader.Reader
+}
+
+func (r *failingReader) Read(ctx context.Context, uri string) (io.ReadSeekCloser, error) {
+	return nil, errors.New("read failed")
+}
 
 func TestAddPointIfNotExist(t *testing.T) {
 
@@ -23,4 +37,26 @@ func TestAddPointIfNotExist(t *testing.T) {
 		t.Fatalf("Expected 2 points, but got %d", len(points))
 	}
 
+}
+
+func TestDeriveMultiPointFromIdsErrorReturnsPromptly(t *testing.T) {
+
+	ctx := context.Background()
+	r := &failingReader{}
+
+	done := make(chan error, 1)
+
+	go func() {
+		_, err := DeriveMultiPointFromIds(ctx, r, 1, 2, 3, 4, 5)
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("Expected error from failing reader, got nil")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("DeriveMultiPointFromIds blocked on worker error")
+	}
 }

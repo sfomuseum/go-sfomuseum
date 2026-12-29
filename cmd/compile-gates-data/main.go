@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"io"
@@ -48,8 +48,7 @@ func main() {
 		log.Fatalf("Failed to compile gates data, %v", err)
 	}
 
-	enc := json.NewEncoder(wr)
-	err = enc.Encode(lookup)
+	err = json.MarshalWrite(wr, lookup)
 
 	if err != nil {
 		log.Fatalf("Failed to marshal results, %v", err)
