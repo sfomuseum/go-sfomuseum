@@ -183,7 +183,36 @@ func FindAllGatesForDateWithLookup(ctx context.Context, lookup architecture.Look
 		slog.Debug("Gate DOES match date conditions", "id", g.WhosOnFirstId, "code", code, "date", date, "gate", g.Name, "inception", inception, "cessation", cessation)
 
 		gates = append(gates, g)
-		break
+	}
+
+	if len(gates) > 1 {
+
+		current_gates := make([]*Gate, 0)
+
+		for _, g := range gates {
+
+			if g.IsCurrent == 1 {
+				current_gates = append(current_gates, g)
+			}
+		}
+
+		if len(current_gates) > 0 {
+			gates = current_gates
+		} else {
+
+			starting_gates := make([]*Gate, 0)
+
+			for _, g := range gates {
+
+				if g.Inception == date {
+					starting_gates = append(starting_gates, g)
+				}
+			}
+
+			if len(starting_gates) > 0 {
+				gates = starting_gates
+			}
+		}
 	}
 
 	slog.Debug("Return gates", "code", code, "date", date, "count", len(gates))

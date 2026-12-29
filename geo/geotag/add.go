@@ -197,7 +197,8 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 		depiction_id,
 	}
 
-	depictions_rsp := gjson.GetBytes(subject_body, "properties.geotag:depictions")
+	depictions_path := fmt.Sprintf("properties.%s", geo.RESERVED_GEOTAG_DEPICTIONS)
+	depictions_rsp := gjson.GetBytes(subject_body, depictions_path)
 
 	for _, r := range depictions_rsp.Array() {
 		id := r.Int()
@@ -207,7 +208,7 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 		}
 	}
 
-	subject_updates["properties.geotag:depictions"] = subject_depictions
+	subject_updates[depictions_path] = subject_depictions
 
 	// Update the subject geometry
 

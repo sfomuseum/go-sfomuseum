@@ -7,7 +7,7 @@ import (
 
 // Campus is a lightweight data structure representing the SFO campus with pointers to its descendants.
 type Campus struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for the campus.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for the campus.
@@ -19,7 +19,7 @@ type Campus struct {
 	// Hotels lists the hotels within the campus.
 	Hotels []*Hotel `json:"hotels"`
 	// PublicArt lists the public art works directly under the campus.
-	PublicArt []*PublicArt `json:"buildings,omitempty"`
+	PublicArt []*PublicArt `json:"publicart,omitempty"`
 }
 
 // Id returns the Who's On First ID for the campus.
@@ -40,10 +40,12 @@ func (c *Campus) Placetype() string {
 // Walk invokes cb for the campus complex and each garage, hotel, and public art element.
 func (c *Campus) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
-	err := cb(ctx, c.Complex)
+	if c.Complex != nil {
+		err := cb(ctx, c.Complex)
 
-	if err != nil {
-		return err
+		if err != nil {
+			return err
+		}
 	}
 
 	for _, g := range c.Garages {

@@ -13,7 +13,7 @@ import (
 
 // Terminal is a lightweight data structure representing a terminal at SFO with pointers to its descendants.
 type Terminal struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this terminal.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this terminal.

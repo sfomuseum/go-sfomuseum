@@ -13,7 +13,7 @@ import (
 
 // Gate is a lightweight data structure representing a passenger gate at SFO.
 type Gate struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this gate.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this gate.
@@ -63,7 +63,7 @@ func DeriveGates(ctx context.Context, db *sql.DB, parent_id int64) ([]*Gate, err
 		g_body, err := loadFeatureWithDBAndChecks(ctx, db, g_id)
 
 		if err != nil {
-			return nil, fmt.Errorf("Failed to load feature for date %d, %w", g_id, err)
+			return nil, fmt.Errorf("Failed to load feature for gate %d, %w", g_id, err)
 		}
 
 		if g_body == nil {

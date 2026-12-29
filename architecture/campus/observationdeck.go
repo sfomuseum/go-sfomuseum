@@ -13,7 +13,7 @@ import (
 
 // ObservationDeck is a lightweight data structure representing an observation deck at SFO with pointers to its descendants.
 type ObservationDeck struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this observation deck.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this observation deck.
@@ -47,7 +47,7 @@ func (od *ObservationDeck) Walk(ctx context.Context, cb ElementCallbackFunc) err
 		err := cb(ctx, pa)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -56,7 +56,7 @@ func (od *ObservationDeck) Walk(ctx context.Context, cb ElementCallbackFunc) err
 		err := cb(ctx, g)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 

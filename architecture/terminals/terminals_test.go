@@ -6,6 +6,57 @@ import (
 	"testing"
 )
 
+type stubLookup struct {
+	results []any
+}
+
+func (l *stubLookup) Find(ctx context.Context, code string) ([]any, error) {
+	return l.results, nil
+}
+
+func (l *stubLookup) Append(ctx context.Context, data any) error {
+	return nil
+}
+
+func TestFindAllTerminalsForDateDisambiguatesBoundary(t *testing.T) {
+
+	ctx := context.Background()
+
+	lu := &stubLookup{
+		results: []any{
+			&Terminal{WhosOnFirstId: 1, Name: "T1", Inception: "2020-01-01", Cessation: "2024-06-17", IsCurrent: 0},
+			&Terminal{WhosOnFirstId: 2, Name: "T1", Inception: "2024-06-17", Cessation: "..", IsCurrent: 1},
+		},
+	}
+
+	got, err := FindTerminalForDateWithLookup(ctx, lu, "T1", "2024-06-17")
+
+	if err != nil {
+		t.Fatalf("Expected disambiguated terminal, got error: %v", err)
+	}
+
+	if got.WhosOnFirstId != 2 {
+		t.Fatalf("Expected terminal 2, got %d", got.WhosOnFirstId)
+	}
+
+	historical := &stubLookup{
+		results: []any{
+			&Terminal{WhosOnFirstId: 10, Name: "T1", Inception: "2018-01-01", Cessation: "2021-11-09", IsCurrent: 0},
+			&Terminal{WhosOnFirstId: 20, Name: "T1", Inception: "2021-11-09", Cessation: "2024-06-17", IsCurrent: 0},
+		},
+	}
+
+	got, err = FindTerminalForDateWithLookup(ctx, historical, "T1", "2021-11-09")
+
+	if err != nil {
+		t.Fatalf("Expected historical disambiguated terminal, got error: %v", err)
+	}
+
+	if got.WhosOnFirstId != 20 {
+		t.Fatalf("Expected terminal 20, got %d", got.WhosOnFirstId)
+	}
+}
+
 type terminalTest struct {
 	Id   int64
 	Code string

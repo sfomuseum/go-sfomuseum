@@ -18,7 +18,7 @@ type Terminal struct {
 	// WhosOnFirstId is the Who's On First ID associated with this terminal.
 	WhosOnFirstId int64 `json:"wof:id"`
 	// SFOMuseumId is the SFO Museum name/label for this terminal.
-	SFOMuseumId string `json:"sfomuseum:terminal_id,omityempty"`
+	SFOMuseumId string `json:"sfomuseum:terminal_id,omitempty"`
 	// Name is the name of this terminal.
 	Name string `json:"wof:name"`
 	// IsCurrent is a Who's On First existential flag signaling the terminal's current status.
@@ -188,7 +188,36 @@ func FindAllTerminalsForDateWithLookup(ctx context.Context, lookup architecture.
 
 		slog.Debug("Terminal DOES match date conditions", "code", code, "date", date, "terminal", g.Name, "inception", inception, "cessation", cessation)
 		terminals = append(terminals, g)
-		break
+	}
+
+	if len(terminals) > 1 {
+
+		current_terminals := make([]*Terminal, 0)
+
+		for _, term := range terminals {
+
+			if term.IsCurrent == 1 {
+				current_terminals = append(current_terminals, term)
+			}
+		}
+
+		if len(current_terminals) > 0 {
+			terminals = current_terminals
+		} else {
+
+			starting_terminals := make([]*Terminal, 0)
+
+			for _, term := range terminals {
+
+				if term.Inception == date {
+					starting_terminals = append(starting_terminals, term)
+				}
+			}
+
+			if len(starting_terminals) > 0 {
+				terminals = starting_terminals
+			}
+		}
 	}
 
 	slog.Debug("Return terminals", "code", code, "date", date, "count", len(terminals))

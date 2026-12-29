@@ -7,6 +7,7 @@ import (
 
 	"github.com/paulmach/orb"
 	"github.com/paulmach/orb/geojson"
+	"github.com/sfomuseum/go-sfomuseum/v2/geo"
 	"github.com/sfomuseum/go-sfomuseum/v2/geo/geometry"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-reader/v2"
@@ -123,7 +124,8 @@ func DeriveGeometryForSubject(ctx context.Context, opts *DeriveGeometryForSubjec
 		return nil, fmt.Errorf("Failed to derive georeference coordinates, %w", err)
 	}
 
-	geotag_rsp := gjson.GetBytes(body, "properties.geotag:depictions")
+	geotag_path := fmt.Sprintf("properties.%s", geo.RESERVED_GEOTAG_DEPICTIONS)
+	geotag_rsp := gjson.GetBytes(body, geotag_path)
 
 	for _, id_rsp := range geotag_rsp.Array() {
 

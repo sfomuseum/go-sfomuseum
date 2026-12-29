@@ -13,7 +13,7 @@ import (
 
 // Gallery is a lightweight data structure representing an SFO Museum gallery at SFO.
 type Gallery struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this gallery.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO Museum identifier for this gallery.

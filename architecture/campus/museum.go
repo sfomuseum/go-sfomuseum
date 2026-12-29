@@ -13,7 +13,7 @@ import (
 
 // Museum is a lightweight data structure representing a dedicated museum-related area, distinct from galleries, at SFO with pointers to its descendants.
 type Museum struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this museum space.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this museum space.
@@ -47,7 +47,7 @@ func (m *Museum) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, pa)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -56,7 +56,7 @@ func (m *Museum) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, g)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 

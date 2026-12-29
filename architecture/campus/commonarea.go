@@ -13,7 +13,7 @@ import (
 
 // CommonArea is a lightweight data structure representing a common area at SFO with pointers to its descendants.
 type CommonArea struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this common area.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this common area.
@@ -55,7 +55,7 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, g)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -64,7 +64,7 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, cp)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -73,7 +73,7 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, g)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -82,7 +82,7 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, pa)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -91,7 +91,7 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, od)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -100,7 +100,7 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, m)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -149,7 +149,7 @@ func DeriveCommonAreas(ctx context.Context, db *sql.DB, parent_id int64) ([]*Com
 		observation_decks, err := DeriveObservationDecks(ctx, db, c_id)
 
 		if err != nil {
-			return nil, fmt.Errorf("Failed to derive observation decks for galleries %d, %w", c_id, err)
+			return nil, fmt.Errorf("Failed to derive observation decks for common area %d, %w", c_id, err)
 		}
 
 		museums, err := DeriveMuseums(ctx, db, c_id)

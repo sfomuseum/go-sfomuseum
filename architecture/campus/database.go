@@ -35,6 +35,10 @@ func NewDatabaseWithIterator(ctx context.Context, dsn string, iterator_uri strin
 
 	db, err := sfom_sql.OpenWithURI(ctx, db_uri.String())
 
+	if err != nil {
+		return nil, fmt.Errorf("Failed to open database, %w", err)
+	}
+
 	to_index := make([]sfom_sql.Table, 0)
 
 	geojson_opts, err := wof_tables.DefaultGeoJSONTableOptions()

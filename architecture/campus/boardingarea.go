@@ -13,7 +13,7 @@ import (
 
 // BoardingArea is a lightweight data structure representing a boarding area at SFO with pointers to its descendants.
 type BoardingArea struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this boarding area.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this boarding area.
@@ -55,7 +55,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, g)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -64,7 +64,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, cp)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -73,7 +73,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, g)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -82,7 +82,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, pa)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -91,7 +91,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, od)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 
@@ -100,7 +100,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, m)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 

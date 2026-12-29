@@ -13,7 +13,7 @@ import (
 
 // Checkpoint is a lightweight data structure representing a security checkpoint at SFO.
 type Checkpoint struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this checkpoint.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this checkpoint.

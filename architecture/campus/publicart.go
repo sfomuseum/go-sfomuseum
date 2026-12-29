@@ -13,7 +13,7 @@ import (
 
 // PublicArt is a lightweight data structure representing a public art work at SFO.
 type PublicArt struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this public art work.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO Museum identifier for this public art work.
@@ -74,7 +74,7 @@ func DerivePublicArt(ctx context.Context, db *sql.DB, parent_id int64) ([]*Publi
 		object_rsp := gjson.GetBytes(p_body, "properties.sfomuseum:object_id")
 
 		if !object_rsp.Exists() {
-			return nil, fmt.Errorf("Missing sfomuseum:object_id property for public art %d, %w", p_id, err)
+			return nil, fmt.Errorf("Missing sfomuseum:object_id property for public art %d", p_id)
 		}
 
 		sfom_id := fmt.Sprintf("%s#%d", map_rsp.String(), object_rsp.Int())

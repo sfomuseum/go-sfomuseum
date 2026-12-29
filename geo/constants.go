@@ -1,7 +1,7 @@
 package geo
 
 // RESERVED_GEOTAG_DEPICTIONS is the Who's On First property name listing geotagged depiction IDs.
-const RESERVED_GEOTAG_DEPICTIONS string = "geotag:depicts"
+const RESERVED_GEOTAG_DEPICTIONS string = "geotag:depictions"
 
 // RESERVED_GEOTAG_SUBJECT is the Who's On First property name referencing the geotagged subject ID.
 const RESERVED_GEOTAG_SUBJECT string = "geotag:subject"

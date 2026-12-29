@@ -98,16 +98,17 @@ func RecompileGeorefencesForSubject(ctx context.Context, opts *RecompileGeorefen
 		place_id int64
 	}
 
-	im_done_ch := make(chan bool)
-	im_err_ch := make(chan error)
+	images_rsp := gjson.GetBytes(subject_body, "properties.millsfield:images")
+	images_list := images_rsp.Array()
+
+	work_ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	im_done_ch := make(chan bool, len(images_list))
+	im_err_ch := make(chan error, len(images_list))
 	im_ref_ch := make(chan image_ref)
 
 	im_remaining := 0
-
-	// Replace with georeferences array defined above?
-
-	images_rsp := gjson.GetBytes(subject_body, "properties.millsfield:images")
-	images_list := images_rsp.Array()
 
 	logger.Debug("Process images for subject", "count", len(images_list))
 
@@ -169,7 +170,7 @@ func RecompileGeorefencesForSubject(ctx context.Context, opts *RecompileGeorefen
 
 			logger.Debug("Load image", "image id", image_id)
 
-			image_body, err := wof_reader.LoadBytes(ctx, opts.DepictionReader, image_id)
+			image_body, err := wof_reader.LoadBytes(work_ctx, opts.DepictionReader, image_id)
 
 			if err != nil {
 				im_err_ch <- fmt.Errorf("Failed to read image ID %d, %w", image_id, err)
@@ -189,7 +190,18 @@ func RecompileGeorefencesForSubject(ctx context.Context, opts *RecompileGeorefen
 				for _, i := range ids.Array() {
 					place_id := i.Int()
 					logger.Debug("Dispatch image", "image", image_id, "key", label, "place", place_id)
-					im_ref_ch <- image_ref{label: label, place_id: place_id, depiction: image_id}
+
+					ref := image_ref{
+						label:     label,
+						place_id:  place_id,
+						depiction: image_id,
+					}
+
+					select {
+					case im_ref_ch <- ref:
+					case <-work_ctx.Done():
+						return
+					}
 				}
 			}
 

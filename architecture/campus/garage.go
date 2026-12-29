@@ -9,7 +9,7 @@ import (
 
 // Garage is a lightweight data structure representing a parking garage at SFO with pointers to its descendants.
 type Garage struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this garage.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this garage.
@@ -41,7 +41,7 @@ func (g *Garage) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, pa)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 

@@ -144,6 +144,30 @@ func CreateWriters(ctx context.Context, opts *CreateWritersOptions) (*Writers, e
 	return all_writers, nil
 }
 
+// Close closes both the depiction and subject multi-writers, returning the first error encountered.
+func (writers *Writers) Close(ctx context.Context) error {
+
+	var first_err error
+
+	if writers.DepictionMultiWriter != nil {
+		err := writers.DepictionMultiWriter.Close(ctx)
+
+		if err != nil && first_err == nil {
+			first_err = fmt.Errorf("Failed to close depiction writer, %w", err)
+		}
+	}
+
+	if writers.SubjectMultiWriter != nil {
+		err := writers.SubjectMultiWriter.Close(ctx)
+
+		if err != nil && first_err == nil {
+			first_err = fmt.Errorf("Failed to close subject writer, %w", err)
+		}
+	}
+
+	return first_err
+}
+
 // AsFeatureCollection flushes the internal buffers and returns the written subject and depiction features as a GeoJSON FeatureCollection.
 func (writers *Writers) AsFeatureCollection() (*geojson.FeatureCollection, error) {
 

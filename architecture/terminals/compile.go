@@ -35,7 +35,7 @@ func CompileTerminalsData(ctx context.Context, iterator_uri string, iterator_sou
 		select {
 		case <-ctx.Done():
 			rec.Body.Close()
-			continue
+			return nil, ctx.Err()
 		default:
 			// pass
 		}

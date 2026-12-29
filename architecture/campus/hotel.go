@@ -9,7 +9,7 @@ import (
 
 // Hotel is a lightweight data structure representing a hotel at SFO with pointers to its descendants.
 type Hotel struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this hotel.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this hotel.
@@ -41,7 +41,7 @@ func (h *Hotel) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 		err := cb(ctx, pa)
 
 		if err != nil {
-			return nil
+			return err
 		}
 	}
 

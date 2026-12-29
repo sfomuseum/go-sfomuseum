@@ -19,7 +19,7 @@ const FIRST_SFO_COMPLEX int64 = 1159396329
 
 // Complex is a lightweight data structure representing the terminal complex at SFO with pointers to its descendants.
 type Complex struct {
-	Element `json:",omitempty"`
+	Element `json:"-"`
 	// WhosOnFirstId is the Who's On First ID for this terminal complex.
 	WhosOnFirstId int64 `json:"id"`
 	// SFOId is the SFO identifier for this terminal complex.
@@ -98,8 +98,7 @@ func (c *Complex) AsGeoJSONLayers(ctx context.Context, r reader.Reader) (map[str
 		fc.Append(f)
 		layers_map[pt] = fc
 
-		el.Walk(ctx, cb)
-		return nil
+		return el.Walk(ctx, cb)
 	}
 
 	err := c.Walk(ctx, cb)
@@ -137,8 +136,7 @@ func (c *Complex) DeriveAltLookup(ctx context.Context) (map[string]int64, error)
 			// slog.Info("Current", "alt", alt, "id", id)
 		}
 
-		el.Walk(ctx, cb)
-		return nil
+		return el.Walk(ctx, cb)
 	}
 
 	err := c.Walk(ctx, cb)
@@ -187,11 +185,6 @@ func findMostRecentComplexID(ctx context.Context, db *sql.DB, id int64) (int64, 
 	rows, err := db.QueryContext(ctx, q, id)
 
 	if err != nil {
-
-		if err == sql.ErrNoRows {
-			return id, nil
-		}
-
 		return -1, err
 	}
 

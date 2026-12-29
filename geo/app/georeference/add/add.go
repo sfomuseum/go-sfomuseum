@@ -80,11 +80,11 @@ func RunWithOptions(ctx context.Context, opts *RunOptions) error {
 		SubjectReader:      subject_reader,
 		WhosOnFirstReader:  whosonfirst_reader,
 		SFOMuseumReader:    sfomuseum_reader,
-		DepictionWriterURI: depiction_writer_uri,
-		SubjectWriterURI:   subject_writer_uri,
+		DepictionWriterURI: opts.DepictionWriterURI,
+		SubjectWriterURI:   opts.SubjectWriterURI,
 	}
 
-	switch mode {
+	switch opts.Mode {
 	case "cli":
 
 		for _, id := range opts.Depictions {
