@@ -18,6 +18,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/architecture/data"
 )
 
+// DATA_JSON is the filename of the embedded precompiled gates JSON data file.
 const DATA_JSON string = "gates.json"
 
 var lookup_table *sync.Map
@@ -26,8 +27,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// GatesLookupFunc populates the package lookup table when invoked.
 type GatesLookupFunc func(context.Context)
 
+// GatesLookup implements architecture.Lookup backed by SFO Museum gate data.
 type GatesLookup struct {
 	architecture.Lookup
 }
@@ -39,16 +42,17 @@ func init() {
 	lookup_idx = int64(0)
 }
 
-// NewLookup will return an `architecture.Lookup` instance. By default the lookup table is derived from precompiled (embedded) data in `data/gates.json`
-// by passing in `sfomuseum://` as the URI. It is also possible to create a new lookup table with the following URI options:
+// NewLookup returns an architecture.Lookup instance backed by SFO Museum gate data.
+// By default it loads precompiled embedded data from DATA_JSON (for example, "gates://").
+// Supported URI host variants also include:
 //
-//	`sfomuseum://github`
+//	gates://github
 //
-// This will cause the lookup table to be derived from the data stored at https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-architecture/main/data/gates.json. This might be desirable if there have been updates to the underlying data that are not reflected in the locally installed package's pre-compiled data.
+// Loads remote data from https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-architecture/main/data/gates.json.
 //
-//	`sfomuseum://iterator?uri={URI}&source={SOURCE}`
+//	gates://iterator?uri={URI}&source={SOURCE}
 //
-// This will cause the lookup table to be derived, at runtime, from data emitted by a `whosonfirst/go-whosonfirst-iterate` instance. `{URI}` should be a valid `whosonfirst/go-whosonfirst-iterate/iterator` URI and `{SOURCE}` is one or more URIs for the iterator to process.
+// Compiles data at runtime using a github.com/whosonfirst/go-whosonfirst/v5/iterate iterator.
 func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 
 	u, err := url.Parse(uri)
@@ -95,9 +99,8 @@ func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 	}
 }
 
-// NewLookupWithReader will return an `GatesLookupFunc` function instance that, when invoked, will populate an `architecture.Lookup` instance with data stored in `r`.
-// `r` will be closed when the `GatesLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/sfomuseum.json`.
+// NewLookupFuncWithReader decodes JSON gate data from r (closing r immediately)
+// and returns a GatesLookupFunc that populates the lookup table when invoked.
 func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GatesLookupFunc {
 
 	defer r.Close()
@@ -119,7 +122,8 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GatesLookupFu
 	return NewLookupFuncWithGates(ctx, gates_list)
 }
 
-// NewLookupFuncWithGates will return an `GatesLookupFunc` function instance that, when invoked, will populate an `architecture.Lookup` instance with data stored in `gates_list`.
+// NewLookupFuncWithGates returns a GatesLookupFunc that populates the lookup table
+// with gates_list when invoked.
 func NewLookupFuncWithGates(ctx context.Context, gates_list []*Gate) GatesLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -144,7 +148,7 @@ func NewLookupFuncWithGates(ctx context.Context, gates_list []*Gate) GatesLookup
 	return lookup_func
 }
 
-// NewLookupWithLookupFunc will return an `architecture.Lookup` instance derived by data compiled using `lookup_func`.
+// NewLookupWithLookupFunc returns an architecture.Lookup instance initialized once using lookup_func.
 func NewLookupWithLookupFunc(ctx context.Context, lookup_func GatesLookupFunc) (architecture.Lookup, error) {
 
 	fn := func() {
@@ -161,6 +165,8 @@ func NewLookupWithLookupFunc(ctx context.Context, lookup_func GatesLookupFunc) (
 	return &l, nil
 }
 
+// NewLookupFromIterator compiles gate data from iterator_sources using iterator_uri
+// and returns an architecture.Lookup instance initialized with that data.
 func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_sources ...string) (architecture.Lookup, error) {
 
 	gates_list, err := CompileGatesData(ctx, iterator_uri, iterator_sources...)
@@ -173,6 +179,7 @@ func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_so
 	return NewLookupWithLookupFunc(ctx, lookup_func)
 }
 
+// Find returns all *Gate records matching code, sorted by inception and cessation dates.
 func (l *GatesLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -221,6 +228,7 @@ func (l *GatesLookup) Find(ctx context.Context, code string) ([]any, error) {
 	return gates_list, nil
 }
 
+// Append indexes data (expected to be *Gate) into the lookup table.
 func (l *GatesLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Gate))
 }

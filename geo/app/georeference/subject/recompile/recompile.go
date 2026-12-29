@@ -33,13 +33,13 @@ import (
 	"github.com/whosonfirst/go-writer/v3"
 )
 
-// Run executes the "geoference-recompile-subject" application with a default `flag.FlagSet` instance.
+// Run executes the "georeference-recompile-subject" application with a default `flag.FlagSet` instance.
 func Run(ctx context.Context) error {
 	fs := DefaultFlagSet(ctx)
 	return RunWithFlagSet(ctx, fs)
 }
 
-// RunWithFlagSet executes the "geoference-recompile-subject" application with a `flag.FlagSet` instance defined by 'fs'.
+// RunWithFlagSet executes the "georeference-recompile-subject" application with a `flag.FlagSet` instance defined by 'fs'.
 func RunWithFlagSet(ctx context.Context, fs *flag.FlagSet) error {
 
 	opts, err := RunOptionsFromFlagSet(ctx, fs)
@@ -51,7 +51,7 @@ func RunWithFlagSet(ctx context.Context, fs *flag.FlagSet) error {
 	return RunWithOptions(ctx, opts)
 }
 
-// RunWithFlagSet executes the "geoference-recompile-subject" application with 'opts'.
+// RunWithOptions executes the "georeference-recompile-subject" application with 'opts'.
 func RunWithOptions(ctx context.Context, opts *RunOptions) error {
 
 	if opts.Verbose {

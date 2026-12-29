@@ -7,6 +7,8 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
 )
 
+// ValidateRepo verifies that the GeoJSON feature in body has a non-empty wof:repo
+// property prefixed with "sfomuseum-data-".
 func ValidateRepo(body []byte) error {
 
 	repo, err := properties.Repo(body)

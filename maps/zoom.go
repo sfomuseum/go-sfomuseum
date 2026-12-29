@@ -6,6 +6,8 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// DeriveZoomLevels returns the "properties.mz:min_zoom" and "properties.mz:max_zoom" values
+// from the GeoJSON feature in 'body'.
 func DeriveZoomLevels(body []byte) (int, int, error) {
 
 	min_rsp := gjson.GetBytes(body, "properties.mz:min_zoom")

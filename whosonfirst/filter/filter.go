@@ -9,8 +9,8 @@ import (
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
-// FilterByLastModified() iterates through 'ids' and removes entries that can be read by 'target_r' and who's "wof:lastmodified" value
-// is greater than the corresponding record read by `source_r`.
+// FilterByLastModified iterates through 'ids' and removes entries that can be read by 'target_r' and whose "wof:lastmodified" value
+// is greater than or equal to the corresponding record read by `source_r`.
 func FilterByLastModified(ctx context.Context, source_r reader.Reader, target_r reader.Reader, ids ...int64) ([]int64, error) {
 
 	ctx, cancel := context.WithCancel(ctx)

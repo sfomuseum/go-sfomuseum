@@ -20,23 +20,25 @@ import (
 	wof_writer "github.com/whosonfirst/go-whosonfirst/v5/writer"
 )
 
+// RemoveGeotagDepictionOptions defines reading and writing options for removing geotagging information from a depiction and its parent subject.
 type RemoveGeotagDepictionOptions struct {
-	// A valid whosonfirst/go-reader.Reader instance for reading depiction features.
+	// DepictionReader is a valid whosonfirst/go-reader/v2.Reader instance for reading depiction features.
 	DepictionReader reader.Reader
-	// A valid whosonfirst/go-writer.Writer URI for writing depiction features.
+	// DepictionWriterURI is a valid whosonfirst/go-writer/v3.Writer URI for writing depiction features.
 	DepictionWriterURI string
-	// A valid whosonfirst/go-reader.Reader instance for reading subject features.
+	// SubjectReader is a valid whosonfirst/go-reader/v2.Reader instance for reading subject features.
 	SubjectReader reader.Reader
-	// A valid whosonfirst/go-writer.Writer URI for writing subject features.
+	// SubjectWriterURI is a valid whosonfirst/go-writer/v3.Writer URI for writing subject features.
 	SubjectWriterURI string
-	// The name of the person (or process) updating a depiction.
+	// Author is the name of the person (or process) updating a depiction.
 	Author string
-	// A default or "fallback" geometry to use for depictions and subjects if no other geometry can be derived
+	// DefaultGeometry is a default or "fallback" geometry to use for depictions and subjects if no other geometry can be derived.
 	DefaultGeometry *geojson.Geometry
-	// A valid whosonfirst/go-reader.Reader instance for reading "parent" features. This includes general Who's On First IDs.
+	// WhosOnFirstReader is a valid whosonfirst/go-reader/v2.Reader instance for reading "parent" features. This includes general Who's On First IDs.
 	WhosOnFirstReader reader.Reader
 }
 
+// RemoveGeotagDepiction removes geotag properties from the depiction in 'update' and its parent subject, deprecates the geotag-fov alternate geometry, recomputes geometries, and returns the updated features as a GeoJSON FeatureCollection.
 func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptions, update *Depiction) ([]byte, error) {
 
 	depiction_id := update.DepictionId

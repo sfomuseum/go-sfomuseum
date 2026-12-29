@@ -11,7 +11,7 @@ import (
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
-// Derive a MultiPoint geoemtry for one or more gallery IDs.
+// GeometryForGalleryIDs derives a MultiPoint geometry for one or more gallery IDs.
 func GeometryForGalleryIDs(ctx context.Context, r reader.Reader, gallery_ids ...int64) (orb.Geometry, error) {
 
 	count_galleries := len(gallery_ids)

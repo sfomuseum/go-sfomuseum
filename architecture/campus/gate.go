@@ -11,33 +11,41 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type Gate is a lightweight data structure to represent passenger gates at SFO.
+// Gate is a lightweight data structure representing a passenger gate at SFO.
 type Gate struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64  `json:"id"`
-	SFOId         string `json:"sfo:id"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this gate.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this gate.
+	SFOId string `json:"sfo:id"`
 }
 
+// Id returns the Who's On First ID for this gate.
 func (g *Gate) Id() int64 {
 	return g.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this gate.
 func (g *Gate) AltId() string {
 	return g.SFOId
 }
 
+// Placetype returns "gate".
 func (g *Gate) Placetype() string {
 	return "gate"
 }
 
+// Walk is a no-op because gates have no child elements.
 func (g *Gate) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this gate to wr.
 func (g *Gate) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 	return elementTree(ctx, g, r, wr, indent)
 }
 
+// DeriveGates queries db for gate child records of parent_id.
 func DeriveGates(ctx context.Context, db *sql.DB, parent_id int64) ([]*Gate, error) {
 
 	slog.Debug("Derive gates", "parent", parent_id)

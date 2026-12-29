@@ -11,6 +11,9 @@ import (
 
 var re_yyyy = regexp.MustCompile(`^\d{4}(?:\-\d{2}(?:\-\d{2})?)?$`)
 
+// DeriveYearLabel derives a year label string from the Who's On First record in 'body'.
+// If "properties.edtf:inception" is not a YYYY, YYYY-MM, or YYYY-MM-DD date string, it is
+// returned as-is; otherwise the year is parsed from "properties.date:inception_upper".
 func DeriveYearLabel(body []byte) (string, error) {
 
 	edtf_rsp := gjson.GetBytes(body, "properties.edtf:inception")

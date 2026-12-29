@@ -4,7 +4,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// PostSecurity returns the `sfomuseum:post_security` identifier for 'body' based or '-1' if it can not be determine.
+// PostSecurity returns the `sfomuseum:post_security` value for 'body', or -1 if it cannot be determined.
 func PostSecurity(body []byte) int {
 
 	rsp := gjson.GetBytes(body, "properties.sfomuseum:post_security")

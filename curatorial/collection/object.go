@@ -7,20 +7,29 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/curatorial"
 )
 
+// Object represents an SFO Museum collection object record.
 type Object struct {
-	WhosOnFirstId   int64  `json:"wof:id"`
-	Name            string `json:"wof:name"`
-	SFOMuseumId     int64  `json:"sfomuseum:object_id"`
+	// WhosOnFirstId is the object's Who's On First identifier (`wof:id`).
+	WhosOnFirstId int64 `json:"wof:id"`
+	// Name is the object's Who's On First name (`wof:name`).
+	Name string `json:"wof:name"`
+	// SFOMuseumId is the object's SFO Museum identifier (`sfomuseum:object_id`).
+	SFOMuseumId int64 `json:"sfomuseum:object_id"`
+	// AccessionNumber is the object's accession number (`sfomuseum:accession_number`).
 	AccessionNumber string `json:"sfomuseum:accession_number"`
-	CallNumber      string `json:"sfomuseum:callnumber,omitempty"`
-	IsCurrent       int64  `json:"mz:is_current"`
+	// CallNumber is the object's call number (`sfomuseum:callnumber`), if present.
+	CallNumber string `json:"sfomuseum:callnumber,omitempty"`
+	// IsCurrent is the object's Who's On First currency flag (`mz:is_current`).
+	IsCurrent int64 `json:"mz:is_current"`
 }
 
+// String returns a formatted summary of the collection object.
 func (w *Object) String() string {
 	return fmt.Sprintf("\"%s\"  %s %d (%d)", w.Name, w.AccessionNumber, w.WhosOnFirstId, w.SFOMuseumId)
 }
 
-// Return the current Object matching 'code'. Multiple matches throw an error.
+// FindCurrentObject returns the current Object matching code.
+// It returns a NotFound error if no current match exists or a MultipleCandidates error if more than one match exists.
 func FindCurrentObject(ctx context.Context, code string) (*Object, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -32,7 +41,8 @@ func FindCurrentObject(ctx context.Context, code string) (*Object, error) {
 	return FindCurrentObjectWithLookup(ctx, lookup, code)
 }
 
-// Return the current Object matching 'code' with a custom curatorial.Lookup instance. Multiple matches throw an error.
+// FindCurrentObjectWithLookup returns the current Object matching code using a custom curatorial.Lookup instance.
+// It returns a NotFound error if no current match exists or a MultipleCandidates error if more than one match exists.
 func FindCurrentObjectWithLookup(ctx context.Context, lookup curatorial.Lookup, code string) (*Object, error) {
 
 	current, err := FindObjectsCurrentWithLookup(ctx, lookup, code)
@@ -52,7 +62,7 @@ func FindCurrentObjectWithLookup(ctx context.Context, lookup curatorial.Lookup, 
 
 }
 
-// Returns all Object instances matching 'code' that are marked as current.
+// FindObjectsCurrent returns all Object instances matching code that are marked as current.
 func FindObjectsCurrent(ctx context.Context, code string) ([]*Object, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -64,7 +74,7 @@ func FindObjectsCurrent(ctx context.Context, code string) ([]*Object, error) {
 	return FindObjectsCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Object instances matching 'code' that are marked as current with a custom curatorial.Lookup instance.
+// FindObjectsCurrentWithLookup returns all Object instances matching code that are marked as current using a custom curatorial.Lookup instance.
 func FindObjectsCurrentWithLookup(ctx context.Context, lookup curatorial.Lookup, code string) ([]*Object, error) {
 
 	rsp, err := lookup.Find(ctx, code)

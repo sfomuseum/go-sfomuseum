@@ -10,10 +10,10 @@ import (
 	os_document "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document"
 )
 
-// SFOMuseumPrepareEmbeddingsDocumentFunc returns a `es_document.PrepareDocumentFunc` function
-// that will yield a document for indexing using OpenSeach-style "semantic search" (embeddings).
+// SFOMuseumPrepareEmbeddingsDocumentFunc returns a github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document.PrepareDocumentFunc
+// that yields a document for indexing using OpenSearch-style "semantic search" (embeddings).
 // Note: As of this writing there is a hardcoded list of fields to read and a single hardcoded field
-// in to which those data are stored. This is not ideal and it would be better to have something with
+// into which those data are stored. This is not ideal and it would be better to have something with
 // sensible defaults that could be overridden. That does not exist today.
 func SFOMuseumPrepareEmbeddingsDocumentFunc() os_document.PrepareDocumentFunc {
 

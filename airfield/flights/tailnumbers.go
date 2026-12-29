@@ -11,7 +11,8 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 )
 
-// TailNumbersFromIterator will return the unique set of `swim:tail_number` values from one or more whosonfirst/go-whosonfirst-iterate sources for SFO Museum flight data.
+// TailNumbersFromIterator returns the sorted unique set of swim:tail_number values
+// from one or more github.com/whosonfirst/go-whosonfirst/v5/iterate sources for SFO Museum flight data.
 func TailNumbersFromIterator(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]string, error) {
 
 	catalog := new(sync.Map)

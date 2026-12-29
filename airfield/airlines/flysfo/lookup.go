@@ -24,8 +24,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// FlySFOLookupFunc populates the package lookup table when invoked.
 type FlySFOLookupFunc func(context.Context)
 
+// FlySFOLookup implements airlines.AirlinesLookup backed by FlySFO airline data.
 type FlySFOLookup struct {
 	airlines.AirlinesLookup
 }
@@ -37,7 +39,9 @@ func init() {
 	lookup_idx = int64(0)
 }
 
-// NewFlySFOLookup will return an `airlines.AirlinesLookup` instance derived from precompiled (embedded) data in `data/flysfo.json`
+// NewFlySFOLookup returns an airlines.AirlinesLookup instance backed by FlySFO airline data.
+// By default it loads precompiled embedded data from DATA_JSON; passing "flysfo://github" (or "airlines://flysfo/github")
+// fetches remote data from DATA_GITHUB.
 func NewFlySFOLookup(ctx context.Context, uri string) (airlines.AirlinesLookup, error) {
 
 	u, err := url.Parse(uri)
@@ -85,9 +89,8 @@ func NewFlySFOLookup(ctx context.Context, uri string) (airlines.AirlinesLookup, 
 	}
 }
 
-// NewFlySFOLookup will return an `FlysfoLookupFunc` function instance that, when invoked, will populate an `airlines.AirlinesLookup` instance with data stored in `r`.
-// `r` will be closed when the `FlysfoLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/airlines-flysfo.json`.
+// NewFlySFOLookupFuncWithReader decodes JSON airline data from r (closing r immediately)
+// and returns a FlySFOLookupFunc that populates the lookup table when invoked.
 func NewFlySFOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) FlySFOLookupFunc {
 
 	defer r.Close()
@@ -109,7 +112,8 @@ func NewFlySFOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) FlySFOL
 	return NewFlySFOLookupFuncWithAirlines(ctx, airlines_list)
 }
 
-// NewLookup will return an `FlySFOLookupFunc` function instance that, when invoked, will populate an `airlines.Lookup` instance with data stored in `airlines_list`.
+// NewFlySFOLookupFuncWithAirlines returns a FlySFOLookupFunc that populates the lookup table
+// with airlines_list when invoked.
 func NewFlySFOLookupFuncWithAirlines(ctx context.Context, airlines_list []*Airline) FlySFOLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -134,7 +138,7 @@ func NewFlySFOLookupFuncWithAirlines(ctx context.Context, airlines_list []*Airli
 	return lookup_func
 }
 
-// NewFlySFOLookupWithLookupFunc will return an `airlines.AirlinesLookup` instance derived by data compiled using `lookup_func`.
+// NewFlySFOLookupWithLookupFunc returns an airlines.AirlinesLookup instance initialized once using lookup_func.
 func NewFlySFOLookupWithLookupFunc(ctx context.Context, lookup_func FlySFOLookupFunc) (airlines.AirlinesLookup, error) {
 
 	fn := func() {
@@ -151,6 +155,8 @@ func NewFlySFOLookupWithLookupFunc(ctx context.Context, lookup_func FlySFOLookup
 	return &l, nil
 }
 
+// Find returns all *Airline records matching code (IATA, ICAO, or Who's On First ID),
+// or airlines.NotFound if no matching records exist.
 func (l *FlySFOLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -179,6 +185,7 @@ func (l *FlySFOLookup) Find(ctx context.Context, code string) ([]any, error) {
 	return airline, nil
 }
 
+// Append indexes data (expected to be *Airline) into the lookup table.
 func (l *FlySFOLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Airline))
 }

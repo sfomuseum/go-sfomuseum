@@ -10,6 +10,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/airfield"
 )
 
+// AircraftLookup defines the interface for aircraft lookup tables.
 type AircraftLookup interface {
 	airfield.Lookup
 }
@@ -46,12 +47,15 @@ func newAircraftLookup(ctx context.Context, uri string) (airfield.Lookup, error)
 
 var aircraft_lookup_roster = roster.NewRegistry[AircraftLookup]()
 
+// AircraftLookupInitializationFunc creates a new AircraftLookup instance from a URI.
 type AircraftLookupInitializationFunc = roster.Factory[AircraftLookup]
 
+// RegisterAircraftLookup registers init_func for scheme in the aircraft lookup registry.
 func RegisterAircraftLookup(ctx context.Context, scheme string, init_func AircraftLookupInitializationFunc) error {
 	return aircraft_lookup_roster.Register(ctx, scheme, init_func)
 }
 
+// NewAircraftLookup creates a new AircraftLookup instance using the factory registered for the scheme in uri.
 func NewAircraftLookup(ctx context.Context, uri string) (AircraftLookup, error) {
 	return aircraft_lookup_roster.New(ctx, uri)
 }

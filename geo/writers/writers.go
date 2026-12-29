@@ -16,11 +16,11 @@ import (
 // writing data to depictions and subjects respectively. One is a simple Writer instance where data
 // is expected to be persisted to. The second is a `writer.MultiWriter` instance which writes to both
 // the default writer and a local in-memory `writer.IOWriter` instance. This allows the `Writers` struct
-// to expose an `AsFeatureCollection` methods which can be invoked to return the update depiction and
+// to expose an `AsFeatureCollection` method which can be invoked to return the updated depiction and
 // subject data (to the calling application) without having to query for that data from source. The
 // reason that both the solitary writer and the multi writer are exposed is because there is often the
-// need to write "alternate geometry" files is because the 'whosonfirst/go-whosonfirstwriter/v3.WriteBytes`
-// function which is typically used to wrap writing data does not support alternate geometies. It should
+// need to write "alternate geometry" files and the `github.com/whosonfirst/go-whosonfirst/v5/writer.WriteBytes`
+// function which is typically used to wrap writing data does not support alternate geometries. It should
 // and eventually will but for the time being it doesn't.
 type Writers struct {
 	// A `whosonfirst/go-writer/v3.Writer` instance for writing depiction data to.
@@ -38,17 +38,17 @@ type Writers struct {
 	subjectBufWriter   *bufio.Writer
 }
 
-// CreateWritersOptions is a struct containing configuration details for the `CreateWriters` method.
+// CreateWritersOptions is a struct containing configuration details for the `CreateWriters` function.
 type CreateWritersOptions struct {
 	// A registered `whosonfirst/go-writer/v3.Writer` URI describing where depiction data will be written to.
 	DepictionWriterURI string
 	// A registered `whosonfirst/go-writer/v3.Writer` URI describing where subject data will be written to.
 	SubjectWriterURI string
-	// An option `github.UpdateWriterURIOptions` struct used to append GitHub API / PR specific data to writers.
+	// An optional `github.UpdateWriterURIOptions` struct used to append GitHub API / PR specific data to writers.
 	GithubWriterOptions *github.UpdateWriterURIOptions
 }
 
-// CreateWriters will returns a new `Writers` instance derived from 'opts'.
+// CreateWriters returns a new `Writers` instance derived from 'opts'.
 func CreateWriters(ctx context.Context, opts *CreateWritersOptions) (*Writers, error) {
 
 	depiction_writer_uri := opts.DepictionWriterURI
@@ -144,6 +144,7 @@ func CreateWriters(ctx context.Context, opts *CreateWritersOptions) (*Writers, e
 	return all_writers, nil
 }
 
+// AsFeatureCollection flushes the internal buffers and returns the written subject and depiction features as a GeoJSON FeatureCollection.
 func (writers *Writers) AsFeatureCollection() (*geojson.FeatureCollection, error) {
 
 	writers.depictionBufWriter.Flush()

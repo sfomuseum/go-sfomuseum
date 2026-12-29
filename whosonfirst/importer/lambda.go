@@ -8,14 +8,18 @@ import (
 	"github.com/aaronland/go-aws/v3/lambda"
 )
 
+// LAMBDA_SCHEME is the URI scheme registered for LambdaImporter.
 const LAMBDA_SCHEME string = "lambda"
 
+// LambdaImporter implements Importer by invoking an AWS Lambda function with an ImportEvent payload.
 type LambdaImporter struct {
 	Importer
 	lambda_func *lambda.LambdaFunction
 }
 
+// ImportEvent is the JSON payload passed to the AWS Lambda function by LambdaImporter.ImportIDs.
 type ImportEvent struct {
+	// Ids is the list of Who's On First IDs to import.
 	Ids []int64 `json:"ids"`
 }
 
@@ -24,6 +28,9 @@ func init() {
 	RegisterImporter(ctx, LAMBDA_SCHEME, NewLambdaImporter)
 }
 
+// NewLambdaImporter returns a new LambdaImporter configured from uri.
+// The URI host specifies the Lambda function name, and query parameters accept
+// "region", "credentials", and "type" (defaulting to "Event").
 func NewLambdaImporter(ctx context.Context, uri string) (Importer, error) {
 
 	u, err := url.Parse(uri)
@@ -59,6 +66,7 @@ func NewLambdaImporter(ctx context.Context, uri string) (Importer, error) {
 	return i, nil
 }
 
+// ImportIDs invokes the configured AWS Lambda function with an ImportEvent containing ids.
 func (i *LambdaImporter) ImportIDs(ctx context.Context, ids ...int64) error {
 
 	import_ev := ImportEvent{

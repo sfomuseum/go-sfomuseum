@@ -14,12 +14,12 @@ import (
 	"github.com/whosonfirst/go-writer/v3"
 )
 
-// Create a new Who's On First record and write it to 'wr'. The signature for this method is a bit of a mess right now
+// CreateWithFeature creates a new Who's On First record and writes it to 'wr'. The signature for this method is a bit of a mess right now
 // and reflects the specific concerns of the go-sfomuseum-gis/cmd/sfo-export-complex tool where it was first written.
-// 'tmp_f' is assumed to be a GeoJSON records that was exported from the SFO GIS system so we are mostly only concerned
+// 'tmp_f' is assumed to be a GeoJSON record that was exported from the SFO GIS system so we are mostly only concerned
 // with its geometry and a handful of properties. Which is another way of saying 'tmp_f' is assumed to contain a bunch
 // of ESRI-specific properties we don't want to export. 'parent_id' is passed in explicitly in order to append its hierarchy
-// using 'r' to load the parent feature. 'extra_props' are things that used to set explicitly or passed in as atomic values
+// using 'r' to load the parent feature. 'extra_props' are properties set explicitly or passed in as atomic values,
 // namely wof:repo and edtf:inception.
 func CreateWithFeature(ctx context.Context, r reader.Reader, wr writer.Writer, tmp_f *geojson.Feature, parent_id int64, extra_props map[string]any) (int64, error) {
 

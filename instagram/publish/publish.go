@@ -19,13 +19,21 @@ import (
 	"gocloud.dev/blob"
 )
 
+// PublishOptions provides configuration options for PublishMedia.
 type PublishOptions struct {
-	Lookup      *sync.Map
-	Reader      reader.Reader
-	Writer      writer.Writer
+	// Lookup maps existing media IDs and paths to Who's On First record IDs.
+	Lookup *sync.Map
+	// Reader is used to load existing Who's On First records for updates.
+	Reader reader.Reader
+	// Writer is used to write new or updated Who's On First records.
+	Writer writer.Writer
+	// MediaBucket is the blob bucket containing the source media files referenced by posts.
 	MediaBucket *blob.Bucket
 }
 
+// PublishMedia enriches an Instagram post JSON document in 'body' with its timestamp,
+// media hashes, expanded caption, and derived media ID, then creates or updates the
+// corresponding Who's On First record using 'opts'.
 func PublishMedia(ctx context.Context, opts *PublishOptions, body []byte) error {
 
 	select {

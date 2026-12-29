@@ -8,20 +8,29 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/airfield/aircraft"
 )
 
+// Aircraft represents an SFO Museum aircraft record used in lookup tables.
 type Aircraft struct {
-	WhosOnFirstId  int64  `json:"wof:id"`
-	Name           string `json:"wof:name"`
-	SFOMuseumId    int64  `json:"sfomuseum:aircraft_id"`
+	// WhosOnFirstId is the Who's On First ID of the aircraft.
+	WhosOnFirstId int64 `json:"wof:id"`
+	// Name is the Who's On First name of the aircraft.
+	Name string `json:"wof:name"`
+	// SFOMuseumId is the SFO Museum aircraft ID.
+	SFOMuseumId int64 `json:"sfomuseum:aircraft_id"`
+	// ICAODesignator is the aircraft's ICAO type designator, if known.
 	ICAODesignator string `json:"icao:designator,omitempty"`
-	WikidataId     string `json:"wd:id,omitempty"`
-	IsCurrent      int64  `json:"mz:is_current"`
+	// WikidataId is the aircraft's Wikidata ID, if known.
+	WikidataId string `json:"wd:id,omitempty"`
+	// IsCurrent is the mz:is_current flag indicating whether the aircraft is current.
+	IsCurrent int64 `json:"mz:is_current"`
 }
 
+// String returns a formatted summary of the aircraft.
 func (a *Aircraft) String() string {
 	return fmt.Sprintf("%s \"%s\" %d (%d) (%s) Is current: %d", a.ICAODesignator, a.Name, a.WhosOnFirstId, a.SFOMuseumId, a.WikidataId, a.IsCurrent)
 }
 
-// Return the current Aircraft matching 'code'. Multiple matches throw an error.
+// FindCurrentAircraft returns the current Aircraft matching code using the default lookup table.
+// It returns aircraft.NotFound or aircraft.MultipleCandidates if there is not exactly one match.
 func FindCurrentAircraft(ctx context.Context, code string) (*Aircraft, error) {
 
 	lookup, err := NewSFOMuseumLookup(ctx, "")
@@ -33,7 +42,8 @@ func FindCurrentAircraft(ctx context.Context, code string) (*Aircraft, error) {
 	return FindCurrentAircraftWithLookup(ctx, lookup, code)
 }
 
-// Return the current Aircraft matching 'code' with a custom airfield.Lookup instance. Multiple matches throw an error.
+// FindCurrentAircraftWithLookup returns the current Aircraft matching code using lookup.
+// It returns aircraft.NotFound or aircraft.MultipleCandidates if there is not exactly one match.
 func FindCurrentAircraftWithLookup(ctx context.Context, lookup airfield.Lookup, code string) (*Aircraft, error) {
 
 	current, err := FindAircraftCurrentWithLookup(ctx, lookup, code)
@@ -53,7 +63,8 @@ func FindCurrentAircraftWithLookup(ctx context.Context, lookup airfield.Lookup, 
 
 }
 
-// Returns all Aircraft instances matching 'code' that are marked as current.
+// FindAircraftCurrent returns all Aircraft instances matching code that are marked as current
+// using the default lookup table.
 func FindAircraftCurrent(ctx context.Context, code string) ([]*Aircraft, error) {
 
 	lookup, err := NewSFOMuseumLookup(ctx, "")
@@ -65,7 +76,8 @@ func FindAircraftCurrent(ctx context.Context, code string) ([]*Aircraft, error) 
 	return FindAircraftCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Aircraft instances matching 'code' that are marked as current with a custom airfield.Lookup instance.
+// FindAircraftCurrentWithLookup returns all Aircraft instances matching code that are marked as current
+// using lookup.
 func FindAircraftCurrentWithLookup(ctx context.Context, lookup airfield.Lookup, code string) ([]*Aircraft, error) {
 
 	rsp, err := lookup.Find(ctx, code)

@@ -7,9 +7,13 @@ import (
 	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
 )
 
+// FS is an embedded filesystem containing the SFO Museum placetypes.json specification.
+//
 //go:embed placetypes.json
 var FS embed.FS
 
+// SFOMuseumPlacetypeSpecification loads the embedded SFO Museum placetype specification
+// and appends the default Who's On First core placetype specification to it.
 func SFOMuseumPlacetypeSpecification() (*wof_placetypes.WOFPlacetypeSpecification, error) {
 
 	r, err := FS.Open("placetypes.json")

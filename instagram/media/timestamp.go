@@ -12,7 +12,7 @@ import (
 
 // TIME_FORMAT is a time.Parse compatible string representing the manner in which Instagram datetime strings are encoded.
 // I mean that's the idea anyway. IG seems to change to format they use between exports... Basically what that means is
-// you should the `ParseTime` function (in this package) to parse IG dates.
+// you should use the `ParseTime` function (in this package) to parse IG dates.
 const TIME_FORMAT string = "Jan 2, 2006 3:04 PM"
 
 // TIME_FORMAT_UPPER is a time.Parse compatible string representing the manner in which Instagram datetimes encoded with upper-case AM/PM times.
@@ -31,7 +31,7 @@ const TIME_FORMAT_LOWER_COMMA string = "Jan 2, 2006, 3:04 pm"
 
 // AppendTakenCallback is a user-defined callback function to be applied to `time.Time` instances in the
 // `AppendTakenAtTimestampWithCallback` method after an initial datetime string has been parsed but before
-// a Unix timestamp is appeneded (to an Instagram post).
+// a Unix timestamp is appended (to an Instagram post).
 type AppendTakenCallback func(time.Time) (time.Time, error)
 
 // AppendTakenAtTimestamp will look for a `taken_at` JSON property in 'body' and use
@@ -41,6 +41,9 @@ func AppendTakenAtTimestamp(ctx context.Context, body []byte) ([]byte, error) {
 	return AppendTakenAtTimestampWithCallback(ctx, body, nil)
 }
 
+// AppendTakenAtTimestampWithCallback parses the "taken_at" JSON property in 'body',
+// applies the optional callback 'cb' to the parsed time, and sets the "taken" JSON
+// property to the resulting Unix timestamp.
 func AppendTakenAtTimestampWithCallback(ctx context.Context, body []byte, cb AppendTakenCallback) ([]byte, error) {
 
 	created_rsp := gjson.GetBytes(body, "taken_at")
@@ -75,6 +78,7 @@ func AppendTakenAtTimestampWithCallback(ctx context.Context, body []byte, cb App
 	return body, nil
 }
 
+// ParseTime parses an Instagram datetime string by trying the known TIME_FORMAT_* layouts.
 func ParseTime(str_time string) (time.Time, error) {
 
 	layouts := []string{

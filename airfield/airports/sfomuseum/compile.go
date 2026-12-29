@@ -13,6 +13,8 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
+// CompileAirportsData compiles a slice of Airport records from one or more sources
+// using a github.com/whosonfirst/go-whosonfirst/v5/iterate iterator specified by iterator_uri.
 func CompileAirportsData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*Airport, error) {
 
 	lookup := make([]*Airport, 0)

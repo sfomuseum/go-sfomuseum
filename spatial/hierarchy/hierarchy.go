@@ -1,2 +1,3 @@
-// package hierarchy provides SFO Museum specific methods for use with the whosonfirst/go-whosonfirst-spatial-hierarchy package.
+// Package hierarchy provides SFO Museum-specific methods for use with the
+// github.com/whosonfirst/go-whosonfirst/v5/spatial/hierarchy package.
 package hierarchy

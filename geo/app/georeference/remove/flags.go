@@ -28,6 +28,7 @@ var depictions multi.MultiInt64
 
 var default_geometry_feature_id int64
 
+// DefaultFlagSet returns a default `flag.FlagSet` configured for the georeference remove application.
 func DefaultFlagSet(ctx context.Context) *flag.FlagSet {
 
 	fs := flagset.NewFlagSet("reference")

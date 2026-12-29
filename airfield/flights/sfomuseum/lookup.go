@@ -24,9 +24,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// FlightsLookupFunc populates the package lookup table when invoked.
 type FlightsLookupFunc func(context.Context)
 
-// FlightsLookup provides an implementation of the `Lookup` interface for locating existing (WOF) flight records.
+// FlightsLookup implements flights.FlightsLookup for locating existing (WOF) flight records.
 type FlightsLookup struct {
 	flights.FlightsLookup
 }
@@ -37,6 +38,8 @@ func init() {
 	lookup_idx = int64(0)
 }
 
+// NewSFOMuseumLookup returns a flights.FlightsLookup instance backed by SFO Museum flight data.
+// Only the "iterator" source is supported (for example, "sfomuseum://iterator?uri={URI}&source={SOURCE}").
 func NewSFOMuseumLookup(ctx context.Context, uri string) (flights.FlightsLookup, error) {
 
 	u, err := url.Parse(uri)
@@ -74,9 +77,8 @@ func NewSFOMuseumLookup(ctx context.Context, uri string) (flights.FlightsLookup,
 	}
 }
 
-// NewSFOMuseumLookup will return an `FlightsLookupFunc` function instance that, when invoked, will populate an `architecture.Lookup` instance with data stored in `r`.
-// `r` will be closed when the `FlightsLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/sfomuseum.json`.
+// NewSFOMuseumLookupFuncWithReader decodes JSON flight data from r (closing r immediately)
+// and returns a FlightsLookupFunc that populates the lookup table when invoked.
 func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) FlightsLookupFunc {
 
 	defer r.Close()
@@ -98,6 +100,8 @@ func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) Flig
 	return NewSFOMuseumLookupFuncWithFlights(ctx, flights_list)
 }
 
+// NewSFOMuseumLookupFuncWithFlights returns a FlightsLookupFunc that populates the lookup table
+// with flights_list when invoked.
 func NewSFOMuseumLookupFuncWithFlights(ctx context.Context, flights_list []*Flight) FlightsLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -122,7 +126,7 @@ func NewSFOMuseumLookupFuncWithFlights(ctx context.Context, flights_list []*Flig
 	return lookup_func
 }
 
-// NewSFOMuseumLookupWithLookupFunc will return an `flights.Lookup` instance derived by data compiled using `lookup_func`.
+// NewSFOMuseumLookupWithLookupFunc returns a flights.FlightsLookup instance initialized once using lookup_func.
 func NewSFOMuseumLookupWithLookupFunc(ctx context.Context, lookup_func FlightsLookupFunc) (flights.FlightsLookup, error) {
 
 	fn := func() {
@@ -139,6 +143,8 @@ func NewSFOMuseumLookupWithLookupFunc(ctx context.Context, lookup_func FlightsLo
 	return &l, nil
 }
 
+// NewSFOMuseumLookupFromIterator compiles flight data from iterator_sources using iterator_uri
+// and returns a flights.FlightsLookup instance initialized with that data.
 func NewSFOMuseumLookupFromIterator(ctx context.Context, iterator_uri string, iterator_sources ...string) (flights.FlightsLookup, error) {
 
 	flights_list, err := CompileFlightsData(ctx, iterator_uri, iterator_sources...)
@@ -151,6 +157,7 @@ func NewSFOMuseumLookupFromIterator(ctx context.Context, iterator_uri string, it
 	return NewSFOMuseumLookupWithLookupFunc(ctx, lookup_func)
 }
 
+// Find returns all *Flight records matching code, or flights.NotFound if no matching records exist.
 func (l *FlightsLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -179,6 +186,7 @@ func (l *FlightsLookup) Find(ctx context.Context, code string) ([]any, error) {
 	return flights_list, nil
 }
 
+// Append indexes data (expected to be *Flight) into the lookup table.
 func (l *FlightsLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Flight))
 }
@@ -229,9 +237,9 @@ func appendData(ctx context.Context, table *sync.Map, data *Flight) error {
 	return nil
 }
 
-// CompileFlightsData will generate a list of `Flight` struct to be used as the source data for an `SFOMuseumLookup` instance.
-// The list of gate are compiled by iterating over one or more source. `iterator_uri` is a valid `whosonfirst/go-whosonfirst-iterate` URI
-// and `iterator_sources` are one more (iterator) URIs to process.
+// CompileFlightsData generates a list of Flight records to be used as source data for a FlightsLookup instance.
+// The records are compiled by iterating over one or more sources: iterator_uri is a valid
+// github.com/whosonfirst/go-whosonfirst/v5/iterate URI and iterator_sources are one or more source URIs to process.
 func CompileFlightsData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*Flight, error) {
 
 	lookup := make([]*Flight, 0)

@@ -11,34 +11,42 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type Gallery is a lightweight data structure to represent SFO Museum galleries at SFO.
+// Gallery is a lightweight data structure representing an SFO Museum gallery at SFO.
 type Gallery struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64  `json:"id"`
-	SFOId         string `json:"sfomuseum:id"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this gallery.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO Museum identifier for this gallery.
+	SFOId string `json:"sfomuseum:id"`
 }
 
+// Id returns the Who's On First ID for this gallery.
 func (g *Gallery) Id() int64 {
 	return g.WhosOnFirstId
 }
 
+// AltId returns the SFO Museum identifier for this gallery.
 func (g *Gallery) AltId() string {
 	return g.SFOId
 }
 
+// Placetype returns "gallery".
 func (g *Gallery) Placetype() string {
 	return "gallery"
 }
 
+// Walk is a no-op because galleries have no child elements.
 func (g *Gallery) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this gallery to wr.
 func (g *Gallery) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 
 	return elementTree(ctx, g, r, wr, indent)
 }
 
+// DeriveGalleries queries db for gallery child records of parent_id.
 func DeriveGalleries(ctx context.Context, db *sql.DB, parent_id int64) ([]*Gallery, error) {
 
 	slog.Debug("Derive galleries", "parent id", parent_id)

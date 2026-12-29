@@ -12,6 +12,7 @@ import (
 //go:embed css
 var static_fs embed.FS
 
+// StaticHandler returns an http.Handler that serves the embedded static JavaScript and CSS assets.
 func StaticHandler() (http.Handler, error) {
 
 	http_fs := http.FS(static_fs)

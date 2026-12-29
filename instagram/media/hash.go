@@ -13,21 +13,19 @@ import (
 	"gocloud.dev/blob"
 )
 
-// type AppendHashesOptions provides configuration options for appending hashes to an Instagram post.
+// AppendHashesOptions provides configuration options for appending hashes to an Instagram post.
 type AppendHashesOptions struct {
-	// A valid gocloud.dev/blob.Bucket where source media files associated with a post are found
+	// Bucket is a valid gocloud.dev/blob.Bucket where source media files associated with a post are found.
 	Bucket *blob.Bucket
-	// A boolean flag indicating that a file hash (SHA-256) of the associated media file should be appended to an Instagram post
+	// FileHash indicates that a SHA-256 file hash of the associated media file should be appended.
 	FileHash bool
-	// A boolean flag indicating that a perceptual of the associated media file should be appended to an Instagram post
+	// PerceptualHash indicates that a perceptual hash of the associated non-video media file should be appended.
 	PerceptualHash bool
 }
 
-// AppendHashes will append a variety of hashes to 'body' derived from its contents.
-// For images it will append a "file_hash" (SHA-256) and a "perceptual_hash" JSON properties.
-// For images it will append a "file_hash" (SHA-256) JSON property.
-// Media file URIs are derived from the "path" JSON property in 'body'. These URIs are expected
-// to be relative and resolvable in 'bucket'.
+// AppendHashes appends hashes to 'body' derived from the media file referenced by its
+// "path" JSON property, resolved relative to opts.Bucket. Depending on 'opts', it appends
+// "file_hash" (SHA-256) and, for non-.mp4 files, "perceptual_hash".
 func AppendHashes(ctx context.Context, opts *AppendHashesOptions, body []byte) ([]byte, error) {
 
 	updates := make(map[string]string)

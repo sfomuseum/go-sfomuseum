@@ -8,21 +8,31 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/airfield/airports"
 )
 
+// Airport represents an SFO Museum airport record used in lookup tables.
 type Airport struct {
-	WhosOnFirstId int64  `json:"wof:id"`
-	Name          string `json:"wof:name"`
-	SFOMuseumId   int64  `json:"sfomuseum:airport_id"`
-	IATACode      string `json:"iata:code"`
-	ICAOCode      string `json:"icao:code"`
-	WikidataId    string `json:"wd:id,omitempty"`
-	IsCurrent     int64  `json:"mz:is_current"`
+	// WhosOnFirstId is the Who's On First ID of the airport.
+	WhosOnFirstId int64 `json:"wof:id"`
+	// Name is the Who's On First name of the airport.
+	Name string `json:"wof:name"`
+	// SFOMuseumId is the SFO Museum airport ID.
+	SFOMuseumId int64 `json:"sfomuseum:airport_id"`
+	// IATACode is the airport's IATA code.
+	IATACode string `json:"iata:code"`
+	// ICAOCode is the airport's ICAO code.
+	ICAOCode string `json:"icao:code"`
+	// WikidataId is the airport's Wikidata ID, if known.
+	WikidataId string `json:"wd:id,omitempty"`
+	// IsCurrent is the mz:is_current flag indicating whether the airport is current.
+	IsCurrent int64 `json:"mz:is_current"`
 }
 
+// String returns a formatted summary of the airport.
 func (a *Airport) String() string {
 	return fmt.Sprintf("%s %s \"%s\" %d (%d) (%s) Is Current: %d", a.IATACode, a.ICAOCode, a.Name, a.WhosOnFirstId, a.SFOMuseumId, a.WikidataId, a.IsCurrent)
 }
 
-// Return the current Airport matching 'code'. Multiple matches throw an error.
+// FindCurrentAirport returns the current Airport matching code using the default lookup table.
+// It returns airports.NotFound or airports.MultipleCandidates if there is not exactly one match.
 func FindCurrentAirport(ctx context.Context, code string) (*Airport, error) {
 
 	lookup, err := NewSFOMuseumLookup(ctx, "")
@@ -34,7 +44,8 @@ func FindCurrentAirport(ctx context.Context, code string) (*Airport, error) {
 	return FindCurrentAirportWithLookup(ctx, lookup, code)
 }
 
-// Return the current Airport matching 'code' with a custom airfield.Lookup instance. Multiple matches throw an error.
+// FindCurrentAirportWithLookup returns the current Airport matching code using lookup.
+// It returns airports.NotFound or airports.MultipleCandidates if there is not exactly one match.
 func FindCurrentAirportWithLookup(ctx context.Context, lookup airfield.Lookup, code string) (*Airport, error) {
 
 	current, err := FindAirportsCurrentWithLookup(ctx, lookup, code)
@@ -54,7 +65,8 @@ func FindCurrentAirportWithLookup(ctx context.Context, lookup airfield.Lookup, c
 
 }
 
-// Returns all Airport instances matching 'code' that are marked as current.
+// FindAirportsCurrent returns all Airport instances matching code that are marked as current
+// using the default lookup table.
 func FindAirportsCurrent(ctx context.Context, code string) ([]*Airport, error) {
 
 	lookup, err := NewSFOMuseumLookup(ctx, "")
@@ -66,7 +78,8 @@ func FindAirportsCurrent(ctx context.Context, code string) ([]*Airport, error) {
 	return FindAirportsCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Airport instances matching 'code' that are marked as current with a custom airfield.Lookup instance.
+// FindAirportsCurrentWithLookup returns all Airport instances matching code that are marked as current
+// using lookup.
 func FindAirportsCurrentWithLookup(ctx context.Context, lookup airfield.Lookup, code string) ([]*Airport, error) {
 
 	rsp, err := lookup.Find(ctx, code)

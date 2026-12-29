@@ -93,10 +93,10 @@ func ChoosePointInPolygonCandidate(ctx context.Context, spatial_r reader.Reader,
 	return rsp, nil
 }
 
-// ChoosePointInPolygonCandidateStrict returns a SFO Museum specific whosonfirst/go-whosonfirst-spatial-hierarchy `FilterSPRResultsFunc` function
-// for use with the whosonfirst/go-whosonfirst-spatial-hierarchy `PointInPolygonHierarchyResolver.PointInPolygonAndUpdate` method. It ensures that
-// only a single match will be returned. It also ensures that all possible candidates have `sfomuseum:placetype` and `sfo:level` properties which
-// match those found in 'body'. If those criteria can not be met it will return an error.
+// ChoosePointInPolygonCandidateStrict selects a single parent candidate from `possible` whose
+// `sfomuseum:placetype` matches an ancestor of the record in `body` and, except for building,
+// hotel, garage, rail, campus, and airport candidates, whose `sfo:level` matches that found in
+// `body`. It returns an error if those criteria cannot be met.
 func ChoosePointInPolygonCandidateStrict(ctx context.Context, spatial_r reader.Reader, body []byte, possible []spr.StandardPlacesResult) (spr.StandardPlacesResult, error) {
 
 	id_rsp := gjson.GetBytes(body, "properties.wof:id")

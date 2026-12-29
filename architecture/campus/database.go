@@ -17,8 +17,11 @@ import (
 	wof_tables "github.com/whosonfirst/go-whosonfirst/v5/database/sql/tables"
 )
 
+// WARN_IS_CURRENT controls whether warnings are logged when a feature has an unexpected mz:is_current value.
 var WARN_IS_CURRENT = true
 
+// NewDatabaseWithIterator opens a SQLite database at dsn, creates Who's On First geojson, supersedes,
+// and spr tables, and indexes records from paths using iterator_uri.
 func NewDatabaseWithIterator(ctx context.Context, dsn string, iterator_uri string, paths ...string) (*sql.DB, error) {
 
 	db_query := url.Values{}

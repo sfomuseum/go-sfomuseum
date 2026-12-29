@@ -5,6 +5,7 @@ import (
 	"github.com/tidwall/sjson"
 )
 
+// EnsureSFOLevel ensures `properties.sfo:level` is encoded as an integer if present.
 func EnsureSFOLevel(feature []byte) ([]byte, error) {
 
 	path := "properties.sfo:level"

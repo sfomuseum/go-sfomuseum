@@ -14,6 +14,7 @@ import (
 //go:embed validate
 var web_app embed.FS
 
+// ApplicationHandler returns an http.Handler that serves the embedded EDTF web application files.
 func ApplicationHandler() (http.Handler, error) {
 
 	fn := func(path string, d fs.DirEntry, err error) error {

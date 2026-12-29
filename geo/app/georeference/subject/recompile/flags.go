@@ -26,6 +26,7 @@ var default_geometry_feature_id int64
 
 var iterator_uri string
 
+// DefaultFlagSet returns a default `flag.FlagSet` configured for the georeference subject recompile application.
 func DefaultFlagSet(ctx context.Context) *flag.FlagSet {
 
 	fs := flagset.NewFlagSet("reference")

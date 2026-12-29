@@ -11,34 +11,42 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type Checkpoint is a lightweight data structure to represent security checkpoints at SFO.
+// Checkpoint is a lightweight data structure representing a security checkpoint at SFO.
 type Checkpoint struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64  `json:"id"`
-	SFOId         string `json:"sfo:id"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this checkpoint.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this checkpoint.
+	SFOId string `json:"sfo:id"`
 }
 
+// Id returns the Who's On First ID for this checkpoint.
 func (c *Checkpoint) Id() int64 {
 	return c.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this checkpoint.
 func (c *Checkpoint) AltId() string {
 	return c.SFOId
 }
 
+// Placetype returns "checkpoint".
 func (c *Checkpoint) Placetype() string {
 	return "checkpoint"
 }
 
+// Walk is a no-op because checkpoints have no child elements.
 func (c *Checkpoint) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this checkpoint to wr.
 func (cp *Checkpoint) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 
 	return elementTree(ctx, cp, r, wr, indent)
 }
 
+// DeriveCheckpoints queries db for checkpoint child records of parent_id.
 func DeriveCheckpoints(ctx context.Context, db *sql.DB, parent_id int64) ([]*Checkpoint, error) {
 
 	slog.Debug("Derive check points", "parent id", parent_id)

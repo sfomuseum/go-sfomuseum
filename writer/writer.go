@@ -11,7 +11,8 @@ import (
 	go_writer "github.com/whosonfirst/go-writer/v3"
 )
 
-// WriteFeature will serialize and write 'f' using 'wr' using a SFO Museum specific `whosonfirst/go-whosonfirst-export/v2.Exporter` instance.
+// WriteFeature serializes and writes 'f' using 'wr' with an SFO Museum-specific
+// github.com/whosonfirst/go-whosonfirst/v5/export.Exporter instance.
 func WriteFeature(ctx context.Context, wr go_writer.Writer, f *geojson.Feature) (int64, error) {
 
 	ex, err := export.NewExporter(ctx, "sfomuseum://")
@@ -23,7 +24,8 @@ func WriteFeature(ctx context.Context, wr go_writer.Writer, f *geojson.Feature) 
 	return wof_writer.WriteFeatureWithExporter(ctx, wr, ex, f)
 }
 
-// WriteBytes will write 'body' using 'wr' using a SFO Musuem specific `whosonfirst/go-whosonfirst-export/v2.Exporter` instance.
+// WriteBytes writes 'body' using 'wr' with an SFO Museum-specific
+// github.com/whosonfirst/go-whosonfirst/v5/export.Exporter instance.
 func WriteBytes(ctx context.Context, wr go_writer.Writer, body []byte) (int64, error) {
 
 	ex, err := export.NewExporter(ctx, "sfomuseum://")

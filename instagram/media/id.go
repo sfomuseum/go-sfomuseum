@@ -16,9 +16,9 @@ import (
 // one from some element associated with each post/photo. We used to do this using
 // the file path but since those changed sometime between October 2020 and April 2022.
 // So rather than picking a specific key whose value or formatting may change again
-// this method exists to consisitently hash an arbitrary string supplied by consumers
+// this method exists to consistently hash an arbitrary string supplied by consumers
 // of this package. None of this should be necessary but until there are stable IDs
-// the Instagram exports this is what we get.
+// in Instagram exports this is what we get.
 func DeriveMediaIdFromString(input string) string {
 	data := []byte(input)
 	return fmt.Sprintf("%x", sha1.Sum(data))

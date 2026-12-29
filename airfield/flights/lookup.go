@@ -10,6 +10,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/airfield"
 )
 
+// FlightsLookup defines the interface for flight lookup tables.
 type FlightsLookup interface {
 	airfield.Lookup
 	// FindFlight(context.Context, string) ([]*Flight, error)
@@ -46,12 +47,15 @@ func newLookup(ctx context.Context, uri string) (airfield.Lookup, error) {
 
 var flights_lookup_roster = roster.NewRegistry[FlightsLookup]()
 
+// FlightsLookupInitializationFunc creates a new FlightsLookup instance from a URI.
 type FlightsLookupInitializationFunc = roster.Factory[FlightsLookup]
 
+// RegisterFlightsLookup registers init_func for scheme in the flights lookup registry.
 func RegisterFlightsLookup(ctx context.Context, scheme string, init_func FlightsLookupInitializationFunc) error {
 	return flights_lookup_roster.Register(ctx, scheme, init_func)
 }
 
+// NewFlightsLookup creates a new FlightsLookup instance using the factory registered for the scheme in uri.
 func NewFlightsLookup(ctx context.Context, uri string) (FlightsLookup, error) {
 	return flights_lookup_roster.New(ctx, uri)
 }

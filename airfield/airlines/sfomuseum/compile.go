@@ -12,6 +12,8 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
+// CompileAirlinesData compiles a slice of Airline records from one or more sources
+// using a github.com/whosonfirst/go-whosonfirst/v5/iterate iterator specified by iterator_uri.
 func CompileAirlinesData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*Airline, error) {
 
 	lookup := make([]*Airline, 0)

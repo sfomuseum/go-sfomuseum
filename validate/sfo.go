@@ -7,6 +7,8 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// ValidateSFOLevel verifies that the GeoJSON feature in body defines an sfo:level
+// property when its placetype is an SFO Museum placetype.
 func ValidateSFOLevel(body []byte) error {
 
 	pt, err := properties.Placetype(body)

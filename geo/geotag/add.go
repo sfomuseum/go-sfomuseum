@@ -29,18 +29,18 @@ import (
 
 // AddGeotagDepictionOptions defines a struct for reading/writing options when updating geotagging information in depictions.
 type AddGeotagDepictionOptions struct {
-	// A valid whosonfirst/go-reader.Reader instance for reading depiction features.
+	// DepictionReader is a valid whosonfirst/go-reader/v2.Reader instance for reading depiction features.
 	DepictionReader reader.Reader
-	// A valid whosonfirst/go-writer.Writer URI for writing depiction features.
+	// DepictionWriterURI is a valid whosonfirst/go-writer/v3.Writer URI for writing depiction features.
 	DepictionWriterURI string
-	// A valid whosonfirst/go-reader.Reader instance for reading subject features.
+	// SubjectReader is a valid whosonfirst/go-reader/v2.Reader instance for reading subject features.
 	SubjectReader reader.Reader
-	// A valid whosonfirst/go-writer.Writer URI for writing subject features.
+	// SubjectWriterURI is a valid whosonfirst/go-writer/v3.Writer URI for writing subject features.
 	SubjectWriterURI string
-	// A valid whosonfirst/go-reader.Reader instance for reading "parent" features. This includes general Who's On First IDs.
-	// This is the equivalent to ../georeference.AssignReferenceOptions.WhosOnFirstReader and should be reconciled one way or the other.
+	// WhosOnFirstReader is a valid whosonfirst/go-reader/v2.Reader instance for reading "parent" features. This includes general Who's On First IDs.
+	// This is the equivalent to ../georeference.AssignReferencesOptions.WhosOnFirstReader and should be reconciled one way or the other.
 	WhosOnFirstReader reader.Reader
-	// The name of the person (or process) updating a depiction.
+	// Author is the name of the person (or process) updating a depiction.
 	Author string
 }
 
@@ -74,7 +74,7 @@ type AddGeotagDepictionOptions struct {
 // After exporting and writing the depiction record a new alternate geometry (`geotag-fov`) is created for the depiction.
 // - Its geometry is assigned the field of view (line string) of the 'geotag_f' feature.
 //
-// Finally the alternate geometry is exported and written (to `opts.DepictionWriter`).
+// Finally the alternate geometry is exported and written (to `opts.DepictionWriterURI`).
 func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, update *Depiction) ([]byte, error) {
 
 	depiction_id := update.DepictionId

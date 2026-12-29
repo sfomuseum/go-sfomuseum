@@ -9,6 +9,8 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// DeriveAnnotationId fetches an Allmaps map annotation URL under annotations.allmaps.org/maps/
+// and returns its annotation ID derived from "body._allmaps.id".
 func DeriveAnnotationId(allmaps_url string) (string, error) {
 
 	u, err := url.Parse(allmaps_url)
@@ -42,6 +44,9 @@ func DeriveAnnotationId(allmaps_url string) (string, error) {
 	return "", fmt.Errorf("Unsupported URL")
 }
 
+// DeriveImageId extracts the Allmaps image ID from an annotations.allmaps.org URL.
+// For /images/*.geojson URLs it derives the ID from the filename; for /maps/ URLs it
+// fetches the annotation JSON and reads "body._allmaps.image.id".
 func DeriveImageId(allmaps_url string) (string, error) {
 
 	u, err := url.Parse(allmaps_url)

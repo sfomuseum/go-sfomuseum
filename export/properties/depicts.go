@@ -5,6 +5,8 @@ import (
 	"github.com/tidwall/sjson"
 )
 
+// EnsureWOFDepicts consolidates positive integer IDs from `wof:depicts` and Mills Field
+// airline, airport, aircraft, and company ID properties into `properties.wof:depicts`.
 func EnsureWOFDepicts(feature []byte) ([]byte, error) {
 
 	depicts_map := make(map[int64]bool)

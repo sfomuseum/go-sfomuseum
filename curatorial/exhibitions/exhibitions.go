@@ -7,22 +7,30 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/curatorial"
 )
 
+// Exhibition represents an SFO Museum exhibition record.
 type Exhibition struct {
-	WhosOnFirstId  int64  `json:"wof:id"`
-	Name           string `json:"wof:name"`
-	SFOMuseumId    int64  `json:"sfomuseum:exhibition_id"`
-	SFOMuseumWWWId int64  `json:"sfomuseum_www:exhibition_id"`
-	IsCurrent      int64  `json:"mz:is_current"`
+	// WhosOnFirstId is the exhibition's Who's On First identifier (`wof:id`).
+	WhosOnFirstId int64 `json:"wof:id"`
+	// Name is the exhibition's Who's On First name (`wof:name`).
+	Name string `json:"wof:name"`
+	// SFOMuseumId is the exhibition's SFO Museum identifier (`sfomuseum:exhibition_id`).
+	SFOMuseumId int64 `json:"sfomuseum:exhibition_id"`
+	// SFOMuseumWWWId is the exhibition's website identifier (`sfomuseum_www:exhibition_id`).
+	SFOMuseumWWWId int64 `json:"sfomuseum_www:exhibition_id"`
+	// IsCurrent is the exhibition's Who's On First currency flag (`mz:is_current`).
+	IsCurrent int64 `json:"mz:is_current"`
 
 	// To do: is current stuff
 	// To do (maybe): galleries
 }
 
+// String returns a formatted summary of the exhibition.
 func (w *Exhibition) String() string {
 	return fmt.Sprintf("%d %s FM: %d WWW: %d", w.WhosOnFirstId, w.Name, w.SFOMuseumId, w.SFOMuseumWWWId)
 }
 
-// Return the current Exhibition matching 'code'. Multiple matches throw an error.
+// FindCurrentExhibition returns the current Exhibition matching code.
+// It returns a NotFound error if no current match exists or a MultipleCandidates error if more than one match exists.
 func FindCurrentExhibition(ctx context.Context, code string) (*Exhibition, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -34,7 +42,8 @@ func FindCurrentExhibition(ctx context.Context, code string) (*Exhibition, error
 	return FindCurrentExhibitionWithLookup(ctx, lookup, code)
 }
 
-// Return the current Exhibition matching 'code' with a custom curatorial.Lookup instance. Multiple matches throw an error.
+// FindCurrentExhibitionWithLookup returns the current Exhibition matching code using a custom curatorial.Lookup instance.
+// It returns a NotFound error if no current match exists or a MultipleCandidates error if more than one match exists.
 func FindCurrentExhibitionWithLookup(ctx context.Context, lookup curatorial.Lookup, code string) (*Exhibition, error) {
 
 	current, err := FindExhibitionsCurrentWithLookup(ctx, lookup, code)
@@ -54,7 +63,7 @@ func FindCurrentExhibitionWithLookup(ctx context.Context, lookup curatorial.Look
 
 }
 
-// Returns all Exhibition instances matching 'code' that are marked as current.
+// FindExhibitionsCurrent returns all Exhibition instances matching code that are marked as current.
 func FindExhibitionsCurrent(ctx context.Context, code string) ([]*Exhibition, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -66,7 +75,7 @@ func FindExhibitionsCurrent(ctx context.Context, code string) ([]*Exhibition, er
 	return FindExhibitionsCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Exhibition instances matching 'code' that are marked as current with a custom curatorial.Lookup instance.
+// FindExhibitionsCurrentWithLookup returns all Exhibition instances matching code that are marked as current using a custom curatorial.Lookup instance.
 func FindExhibitionsCurrentWithLookup(ctx context.Context, lookup curatorial.Lookup, code string) ([]*Exhibition, error) {
 
 	rsp, err := lookup.Find(ctx, code)

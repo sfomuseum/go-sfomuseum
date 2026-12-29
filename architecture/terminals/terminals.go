@@ -1,4 +1,4 @@
-// package terminals provides methods for working with boarding terminals at SFO.
+// Package terminals provides methods for working with passenger terminals at SFO.
 package terminals
 
 import (
@@ -10,35 +10,36 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/architecture"
 )
 
-// To do: Make these sortable by inception/cessation
+// Terminals is a slice of Terminal pointers.
 type Terminals []*Terminal
 
-// type Terminal is a struct representing a passenger terminal at SFO.
+// Terminal represents a passenger terminal at SFO.
 type Terminal struct {
-	// The Who's On First ID associated with this terminal.
+	// WhosOnFirstId is the Who's On First ID associated with this terminal.
 	WhosOnFirstId int64 `json:"wof:id"`
-	// The SFO Museum name/label for this terminal
+	// SFOMuseumId is the SFO Museum name/label for this terminal.
 	SFOMuseumId string `json:"sfomuseum:terminal_id,omityempty"`
-	// The name of this terminal.
+	// Name is the name of this terminal.
 	Name string `json:"wof:name"`
-	// A Who's On First "existential" (`KnownUnknownFlag`) flag signaling the terminal's status
+	// IsCurrent is a Who's On First existential flag signaling the terminal's current status.
 	IsCurrent int64 `json:"mz:is_current"`
-	// The list of name:{LANG}_x_preferred names for this terminal
+	// PreferredNames lists the name:{LANG}_x_preferred names for this terminal.
 	PreferredNames []string `json:"name:preferred,omitempty"`
-	// The list of name:{LANG}_x_variant names for this terminal
+	// VariantNames lists the name:{LANG}_x_variant names for this terminal.
 	VariantNames []string `json:"name:variant,omitempty"`
-	// The (EDTF) inception date for the gallery
+	// Inception is the EDTF inception date for the terminal.
 	Inception string `json:"edtf:inception"`
-	// The (EDTF) cessation date for the gallery
+	// Cessation is the EDTF cessation date for the terminal.
 	Cessation string `json:"edtf:cessation"`
 }
 
-// String() will return the name of the terminal.
+// String returns a formatted summary string for the terminal.
 func (g *Terminal) String() string {
 	return fmt.Sprintf("%d %s %s-%s (%d)", g.WhosOnFirstId, g.Name, g.Inception, g.Cessation, g.IsCurrent)
 }
 
-// Return the Terminal matching 'code' that was active for 'date'. Multiple matches throw an error.
+// FindTerminalForDate returns the Terminal matching code that was active on date.
+// Multiple matches return a MultipleCandidates error.
 func FindTerminalForDate(ctx context.Context, code string, date string) (*Terminal, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -50,7 +51,7 @@ func FindTerminalForDate(ctx context.Context, code string, date string) (*Termin
 	return FindTerminalForDateWithLookup(ctx, lookup, code, date)
 }
 
-// Return all the Terminals matching 'code' that were active for 'date'.
+// FindAllTerminalsForDate returns all Terminals matching code that were active on date.
 func FindAllTerminalsForDate(ctx context.Context, code string, date string) ([]*Terminal, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -62,7 +63,8 @@ func FindAllTerminalsForDate(ctx context.Context, code string, date string) ([]*
 	return FindAllTerminalsForDateWithLookup(ctx, lookup, code, date)
 }
 
-// Return the current Terminal matching 'code'. Multiple matches throw an error.
+// FindCurrentTerminal returns the current Terminal matching code.
+// Multiple matches return a MultipleCandidates error.
 func FindCurrentTerminal(ctx context.Context, code string) (*Terminal, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -74,7 +76,8 @@ func FindCurrentTerminal(ctx context.Context, code string) (*Terminal, error) {
 	return FindCurrentTerminalWithLookup(ctx, lookup, code)
 }
 
-// Return the current Terminal matching 'code' with a custom architecture.Lookup instance. Multiple matches throw an error.
+// FindCurrentTerminalWithLookup returns the current Terminal matching code using lookup.
+// Multiple matches return a MultipleCandidates error.
 func FindCurrentTerminalWithLookup(ctx context.Context, lookup architecture.Lookup, code string) (*Terminal, error) {
 
 	current, err := FindTerminalsCurrentWithLookup(ctx, lookup, code)
@@ -94,7 +97,7 @@ func FindCurrentTerminalWithLookup(ctx context.Context, lookup architecture.Look
 
 }
 
-// Returns all Terminal instances matching 'code' that are marked as current.
+// FindTerminalsCurrent returns all Terminal instances matching code that are marked as current.
 func FindTerminalsCurrent(ctx context.Context, code string) ([]*Terminal, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -106,7 +109,7 @@ func FindTerminalsCurrent(ctx context.Context, code string) ([]*Terminal, error)
 	return FindTerminalsCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Terminal instances matching 'code' that are marked as current with a custom architecture.Lookup instance.
+// FindTerminalsCurrentWithLookup returns all Terminal instances matching code that are marked as current using lookup.
 func FindTerminalsCurrentWithLookup(ctx context.Context, lookup architecture.Lookup, code string) ([]*Terminal, error) {
 
 	rsp, err := lookup.Find(ctx, code)
@@ -132,7 +135,8 @@ func FindTerminalsCurrentWithLookup(ctx context.Context, lookup architecture.Loo
 	return current, nil
 }
 
-// Return the Terminal matching 'code' that was active for 'date' using 'lookup'. Multiple matches throw an error.
+// FindTerminalForDateWithLookup returns the Terminal matching code that was active on date using lookup.
+// Multiple matches return a MultipleCandidates error.
 func FindTerminalForDateWithLookup(ctx context.Context, lookup architecture.Lookup, code string, date string) (*Terminal, error) {
 
 	terminals, err := FindAllTerminalsForDateWithLookup(ctx, lookup, code, date)
@@ -152,7 +156,7 @@ func FindTerminalForDateWithLookup(ctx context.Context, lookup architecture.Look
 
 }
 
-// Return all the Terminals matching 'code' that were active for 'date' using 'lookup'.
+// FindAllTerminalsForDateWithLookup returns all Terminals matching code that were active on date using lookup.
 func FindAllTerminalsForDateWithLookup(ctx context.Context, lookup architecture.Lookup, code string, date string) ([]*Terminal, error) {
 
 	rsp, err := lookup.Find(ctx, code)

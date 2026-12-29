@@ -14,11 +14,13 @@ import (
 	gh_writer "github.com/whosonfirst/go-writer-github/v3"
 )
 
+// Run executes the geotag remove application with a default `flag.FlagSet` instance.
 func Run(ctx context.Context) error {
 	fs := DefaultFlagSet(ctx)
 	return RunWithFlagSet(ctx, fs)
 }
 
+// RunWithFlagSet executes the geotag remove application with a `flag.FlagSet` instance defined by 'fs'.
 func RunWithFlagSet(ctx context.Context, fs *flag.FlagSet) error {
 
 	flagset.Parse(fs)

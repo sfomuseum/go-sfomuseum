@@ -7,8 +7,10 @@ import (
 	"time"
 )
 
+// Action identifies the type of geo update being written to GitHub.
 type Action int
 
+// String returns the string name for the Action, or an empty string if unknown.
 func (a Action) String() string {
 
 	switch a {
@@ -22,16 +24,23 @@ func (a Action) String() string {
 }
 
 const (
+	// GeoreferenceAction identifies a georeference update action.
 	GeoreferenceAction = Action(iota)
+	// GeotagAction identifies a geotag update action.
 	GeotagAction
 )
 
+// UpdateWriterURIOptions configures query parameters added by UpdateWriterURI for GitHub writer URIs.
 type UpdateWriterURIOptions struct {
+	// WhosOnFirstId is the Who's On First ID being updated.
 	WhosOnFirstId int64
-	Author        string
-	Action        Action
+	// Author is the name of the person or process performing the update.
+	Author string
+	// Action is the type of geo update being performed.
+	Action Action
 }
 
+// UpdateWriterURI augments githubapi:// and githubapi-pr:// writer URIs with commit message or pull request query parameters derived from 'opts'.
 func UpdateWriterURI(ctx context.Context, opts *UpdateWriterURIOptions, writer_uri string) (string, error) {
 
 	wr_u, err := url.Parse(writer_uri)

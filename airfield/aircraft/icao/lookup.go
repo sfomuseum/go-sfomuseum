@@ -24,8 +24,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// ICAOLookupFunc populates the package lookup table when invoked.
 type ICAOLookupFunc func(context.Context)
 
+// ICAOLookup implements aircraft.AircraftLookup backed by ICAO aircraft data.
 type ICAOLookup struct {
 	aircraft.AircraftLookup
 }
@@ -37,7 +39,9 @@ func init() {
 	lookup_idx = int64(0)
 }
 
-// NewICAOLookup will return an `aircraft.AircraftLookup` instance derived from precompiled (embedded) data in `data/icao.json`
+// NewICAOLookup returns an aircraft.AircraftLookup instance backed by ICAO aircraft data.
+// By default it loads precompiled embedded data from DATA_JSON; passing "icao://github" (or "aircraft://icao/github")
+// fetches remote data from DATA_GITHUB.
 func NewICAOLookup(ctx context.Context, uri string) (aircraft.AircraftLookup, error) {
 
 	u, err := url.Parse(uri)
@@ -86,9 +90,8 @@ func NewICAOLookup(ctx context.Context, uri string) (aircraft.AircraftLookup, er
 	}
 }
 
-// NewICAOLookup will return an `ICAOLookupFunc` function instance that, when invoked, will populate an `aircraft.AircraftLookup` instance with data stored in `r`.
-// `r` will be closed when the `ICAOLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/icao.json`.
+// NewICAOLookupFuncWithReader returns an ICAOLookupFunc that decodes JSON aircraft data from r
+// and populates the lookup table when invoked. r is closed when the returned function runs.
 func NewICAOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ICAOLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -125,7 +128,7 @@ func NewICAOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ICAOLooku
 	return lookup_func
 }
 
-// NewICAOLookupWithLookupFunc will return an `aircraft.AircraftLookup` instance derived by data compiled using `lookup_func`.
+// NewICAOLookupWithLookupFunc returns an aircraft.AircraftLookup instance initialized once using lookup_func.
 func NewICAOLookupWithLookupFunc(ctx context.Context, lookup_func ICAOLookupFunc) (aircraft.AircraftLookup, error) {
 
 	fn := func() {
@@ -142,6 +145,8 @@ func NewICAOLookupWithLookupFunc(ctx context.Context, lookup_func ICAOLookupFunc
 	return &l, nil
 }
 
+// Find returns all *Aircraft records matching code (designator or manufacturer code),
+// or aircraft.NotFound if no matching records exist.
 func (l *ICAOLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -170,6 +175,7 @@ func (l *ICAOLookup) Find(ctx context.Context, code string) ([]any, error) {
 	return aircraft, nil
 }
 
+// Append indexes data (expected to be *Aircraft) into the lookup table.
 func (l *ICAOLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Aircraft))
 }

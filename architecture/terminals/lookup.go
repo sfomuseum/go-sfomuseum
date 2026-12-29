@@ -19,6 +19,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/architecture/data"
 )
 
+// DATA_JSON is the filename of the embedded precompiled terminals JSON data file.
 const DATA_JSON string = "terminals.json"
 
 var lookup_table *sync.Map
@@ -27,8 +28,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// TerminalsLookupFunc populates the package lookup table when invoked.
 type TerminalsLookupFunc func(context.Context)
 
+// TerminalsLookup implements architecture.Lookup backed by SFO Museum terminal data.
 type TerminalsLookup struct {
 	architecture.Lookup
 }
@@ -40,16 +43,17 @@ func init() {
 	lookup_idx = int64(0)
 }
 
-// NewLookup will return an `architecture.Lookup` instance. By default the lookup table is derived from precompiled (embedded) data in `data/terminals.json`
-// by passing in `sfomuseum://` as the URI. It is also possible to create a new lookup table with the following URI options:
+// NewLookup returns an architecture.Lookup instance backed by SFO Museum terminal data.
+// By default it loads precompiled embedded data from DATA_JSON (for example, "terminals://").
+// Supported URI host variants also include:
 //
-//	`sfomuseum://github`
+//	terminals://github
 //
-// This will cause the lookup table to be derived from the data stored at https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-architecture/main/data/terminals.json. This might be desirable if there have been updates to the underlying data that are not reflected in the locally installed package's pre-compiled data.
+// Loads remote data from https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-architecture/main/data/terminals.json.
 //
-//	`sfomuseum://iterator?uri={URI}&source={SOURCE}`
+//	terminals://iterator?uri={URI}&source={SOURCE}
 //
-// This will cause the lookup table to be derived, at runtime, from data emitted by a `whosonfirst/go-whosonfirst-iterate` instance. `{URI}` should be a valid `whosonfirst/go-whosonfirst-iterate/iterator` URI and `{SOURCE}` is one or more URIs for the iterator to process.
+// Compiles data at runtime using a github.com/whosonfirst/go-whosonfirst/v5/iterate iterator.
 func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 
 	u, err := url.Parse(uri)
@@ -96,9 +100,8 @@ func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 	}
 }
 
-// NewLookupWithReader will return an `TerminalsLookupFunc` function instance that, when invoked, will populate an `architecture.Lookup` instance with data stored in `r`.
-// `r` will be closed when the `TerminalsLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/sfomuseum.json`.
+// NewLookupFuncWithReader decodes JSON terminal data from r (closing r immediately)
+// and returns a TerminalsLookupFunc that populates the lookup table when invoked.
 func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) TerminalsLookupFunc {
 
 	defer r.Close()
@@ -120,7 +123,8 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) TerminalsLook
 	return NewLookupFuncWithTerminals(ctx, terminals_list)
 }
 
-// NewLookupFuncWithTerminals will return an `TerminalsLookupFunc` function instance that, when invoked, will populate an `architecture.Lookup` instance with data stored in `terminals_list`.
+// NewLookupFuncWithTerminals returns a TerminalsLookupFunc that populates the lookup table
+// with terminals_list when invoked.
 func NewLookupFuncWithTerminals(ctx context.Context, terminals_list []*Terminal) TerminalsLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -145,7 +149,7 @@ func NewLookupFuncWithTerminals(ctx context.Context, terminals_list []*Terminal)
 	return lookup_func
 }
 
-// NewLookupWithLookupFunc will return an `architecture.Lookup` instance derived by data compiled using `lookup_func`.
+// NewLookupWithLookupFunc returns an architecture.Lookup instance initialized once using lookup_func.
 func NewLookupWithLookupFunc(ctx context.Context, lookup_func TerminalsLookupFunc) (architecture.Lookup, error) {
 
 	fn := func() {
@@ -162,6 +166,8 @@ func NewLookupWithLookupFunc(ctx context.Context, lookup_func TerminalsLookupFun
 	return &l, nil
 }
 
+// NewLookupFromIterator compiles terminal data from iterator_sources using iterator_uri
+// and returns an architecture.Lookup instance initialized with that data.
 func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_sources ...string) (architecture.Lookup, error) {
 
 	terminals_list, err := CompileTerminalsData(ctx, iterator_uri, iterator_sources...)
@@ -174,6 +180,7 @@ func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_so
 	return NewLookupWithLookupFunc(ctx, lookup_func)
 }
 
+// Find returns all *Terminal records matching code, sorted by inception and cessation dates.
 func (l *TerminalsLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -222,6 +229,7 @@ func (l *TerminalsLookup) Find(ctx context.Context, code string) ([]any, error) 
 	return terminals_list, nil
 }
 
+// Append indexes data (expected to be *Terminal) into the lookup table.
 func (l *TerminalsLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Terminal))
 }

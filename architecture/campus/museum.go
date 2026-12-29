@@ -11,27 +11,35 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type Museum is a lightweight data structure to represent dedicated Museum-related areas, distinct from galleries, at SFO  with pointers to its descendants.
+// Museum is a lightweight data structure representing a dedicated museum-related area, distinct from galleries, at SFO with pointers to its descendants.
 type Museum struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64        `json:"id"`
-	SFOId         string       `json:"sfo:id"`
-	Galleries     []*Gallery   `json:"galleries,omitempty"`
-	PublicArt     []*PublicArt `json:"publicart,omitempty"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this museum space.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this museum space.
+	SFOId string `json:"sfo:id"`
+	// Galleries lists the SFO Museum galleries within this museum space.
+	Galleries []*Gallery `json:"galleries,omitempty"`
+	// PublicArt lists the public art works within this museum space.
+	PublicArt []*PublicArt `json:"publicart,omitempty"`
 }
 
+// Id returns the Who's On First ID for this museum space.
 func (m *Museum) Id() int64 {
 	return m.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this museum space.
 func (m *Museum) AltId() string {
 	return m.SFOId
 }
 
+// Placetype returns "museum".
 func (m *Museum) Placetype() string {
 	return "museum"
 }
 
+// Walk invokes cb for each public art work and gallery in this museum space.
 func (m *Museum) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	for _, pa := range m.PublicArt {
@@ -55,10 +63,12 @@ func (m *Museum) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this museum space and its descendants to wr.
 func (m *Museum) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 	return elementTree(ctx, m, r, wr, indent)
 }
 
+// DeriveMuseums queries db for museum child records of parent_id and populates their descendants.
 func DeriveMuseums(ctx context.Context, db *sql.DB, parent_id int64) ([]*Museum, error) {
 
 	slog.Debug("Derive museums", "parent id", parent_id)

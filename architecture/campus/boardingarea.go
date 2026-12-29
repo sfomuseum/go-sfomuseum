@@ -12,31 +12,43 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type BoardingArea is a lightweight data structure to represent boarding areas at SFO with pointers its descendants.
+// BoardingArea is a lightweight data structure representing a boarding area at SFO with pointers to its descendants.
 type BoardingArea struct {
-	Element          `json:",omitempty"`
-	WhosOnFirstId    int64              `json:"id"`
-	SFOId            string             `json:"sfo:id"`
-	Gates            []*Gate            `json:"gates,omitempty"`
-	Checkpoints      []*Checkpoint      `json:"checkpoints,omitempty"`
-	Galleries        []*Gallery         `json:"galleries,omitempty"`
-	PublicArt        []*PublicArt       `json:"publicart,omitempty"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this boarding area.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this boarding area.
+	SFOId string `json:"sfo:id"`
+	// Gates lists the passenger gates within this boarding area.
+	Gates []*Gate `json:"gates,omitempty"`
+	// Checkpoints lists the security checkpoints within this boarding area.
+	Checkpoints []*Checkpoint `json:"checkpoints,omitempty"`
+	// Galleries lists the SFO Museum galleries within this boarding area.
+	Galleries []*Gallery `json:"galleries,omitempty"`
+	// PublicArt lists the public art works within this boarding area.
+	PublicArt []*PublicArt `json:"publicart,omitempty"`
+	// ObservationDecks lists the observation decks within this boarding area.
 	ObservationDecks []*ObservationDeck `json:"observationdecks,omitempty"`
-	Museums          []*Museum          `json:"museums,omitempty"` // for example AML
+	// Museums lists the dedicated museum spaces within this boarding area (for example, AML).
+	Museums []*Museum `json:"museums,omitempty"` // for example AML
 }
 
+// Id returns the Who's On First ID for this boarding area.
 func (b *BoardingArea) Id() int64 {
 	return b.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this boarding area.
 func (b *BoardingArea) AltId() string {
 	return b.SFOId
 }
 
+// Placetype returns "boardingarea".
 func (b *BoardingArea) Placetype() string {
 	return "boardingarea"
 }
 
+// Walk invokes cb for each descendant element in this boarding area.
 func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	for _, g := range b.Gates {
@@ -96,6 +108,7 @@ func (b *BoardingArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this boarding area and its descendants to wr.
 func (b *BoardingArea) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 
 	return elementTree(ctx, b, r, wr, indent)
@@ -161,6 +174,7 @@ func (b *BoardingArea) AsTree(ctx context.Context, r reader.Reader, wr io.Writer
 
 }
 
+// DeriveBoardingAreas queries db for boarding area child records of id and populates their descendants.
 func DeriveBoardingAreas(ctx context.Context, db *sql.DB, id int64) ([]*BoardingArea, error) {
 
 	slog.Debug("Derive boarding areas", "parent", id)

@@ -11,13 +11,13 @@ import (
 	gh_writer "github.com/whosonfirst/go-writer-github/v3"
 )
 
-// Run executes the "assign flight cover georeferences" application with a default `flag.FlagSet` instance.
+// Run executes the georeference add application with a default `flag.FlagSet` instance.
 func Run(ctx context.Context) error {
 	fs := DefaultFlagSet(ctx)
 	return RunWithFlagSet(ctx, fs)
 }
 
-// RunWithFlagSet executes the "assign flight cover georeferences" application with a `flag.FlagSet` instance defined by 'fs'.
+// RunWithFlagSet executes the georeference add application with a `flag.FlagSet` instance defined by 'fs'.
 func RunWithFlagSet(ctx context.Context, fs *flag.FlagSet) error {
 
 	opts, err := RunOptionsFromFlagSet(ctx, fs)
@@ -29,6 +29,7 @@ func RunWithFlagSet(ctx context.Context, fs *flag.FlagSet) error {
 	return RunWithOptions(ctx, opts)
 }
 
+// RunWithOptions executes the georeference add application with configuration defined by 'opts'.
 func RunWithOptions(ctx context.Context, opts *RunOptions) error {
 
 	if opts.Verbose {

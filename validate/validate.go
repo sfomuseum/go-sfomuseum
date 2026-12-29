@@ -4,12 +4,17 @@ import (
 	"fmt"
 )
 
+// Options controls which validation checks ValidateWithOptions performs.
 type Options struct {
+	// ValidatePlacetype enables placetype validation via ValidatePlacetype.
 	ValidatePlacetype bool
-	ValidateRepo      bool
-	ValidateSFOLevel  bool
+	// ValidateRepo enables wof:repo validation via ValidateRepo.
+	ValidateRepo bool
+	// ValidateSFOLevel enables sfo:level validation via ValidateSFOLevel.
+	ValidateSFOLevel bool
 }
 
+// DefaultValidateOptions returns an Options instance with all validation checks enabled.
 func DefaultValidateOptions() *Options {
 
 	return &Options{
@@ -19,12 +24,15 @@ func DefaultValidateOptions() *Options {
 	}
 }
 
+// Validate validates the GeoJSON feature in body using DefaultValidateOptions.
 func Validate(body []byte) error {
 
 	opts := DefaultValidateOptions()
 	return ValidateWithOptions(body, opts)
 }
 
+// ValidateWithOptions validates the GeoJSON feature in body according to the checks
+// enabled in options.
 func ValidateWithOptions(body []byte, options *Options) error {
 
 	if options.ValidatePlacetype {

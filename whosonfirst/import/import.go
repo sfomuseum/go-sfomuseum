@@ -8,12 +8,18 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/fetch"
 )
 
+// ImportFeatureOptions contains configuration options for ImportFeatures.
 type ImportFeatureOptions struct {
-	Fetcher           *fetch.Fetcher
-	BelongsTo         []string
+	// Fetcher is the github.com/whosonfirst/go-whosonfirst/v5/fetch.Fetcher used to retrieve Who's On First records.
+	Fetcher *fetch.Fetcher
+	// BelongsTo is the list of ancestor placetypes to fetch alongside each requested ID.
+	BelongsTo []string
+	// PropertiesOptions configures how SFO Museum-specific properties are applied to fetched records.
 	PropertiesOptions *custom.SFOMuseumPropertiesOptions
 }
 
+// ImportFeatures fetches the Who's On First records identified by ids (and any configured BelongsTo
+// ancestors), flushes the data writer, and applies SFO Museum-specific properties to each fetched record.
 func ImportFeatures(ctx context.Context, opts *ImportFeatureOptions, ids ...int64) error {
 
 	for _, id := range ids {

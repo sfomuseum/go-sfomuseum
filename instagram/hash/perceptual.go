@@ -10,7 +10,7 @@ import (
 	"github.com/corona10/goimagehash"
 )
 
-// PerceptualHash will return the perceptual for the image contained in 'r'.
+// PerceptualHash returns the perceptual hash for the image contained in 'r'.
 func PerceptualHash(r io.Reader) (string, error) {
 
 	im, _, err := image.Decode(r)

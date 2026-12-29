@@ -4,7 +4,7 @@ import (
 	"unicode"
 )
 
-// DeriveUserNamesFromCaption returns the list of user name (@{USERNAME}) contained in 'body'
+// DeriveUserNamesFromCaption returns the list of user names (@{USERNAME}) contained in 'body'.
 func DeriveUserNamesFromCaption(body string) ([]string, error) {
 
 	names := make([]string, 0)

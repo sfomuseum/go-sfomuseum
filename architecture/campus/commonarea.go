@@ -11,31 +11,43 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type CommonArea is a lightweight data structure to represent common areas at SFO with pointers its descendants.
+// CommonArea is a lightweight data structure representing a common area at SFO with pointers to its descendants.
 type CommonArea struct {
-	Element          `json:",omitempty"`
-	WhosOnFirstId    int64              `json:"id"`
-	SFOId            string             `json:"sfo:id"`
-	Gates            []*Gate            `json:"gates,omitempty"`
-	Checkpoints      []*Checkpoint      `json:"checkpoints,omitempty"`
-	Galleries        []*Gallery         `json:"galleries,omitempty"`
-	PublicArt        []*PublicArt       `json:"publicart,omitempty"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this common area.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this common area.
+	SFOId string `json:"sfo:id"`
+	// Gates lists the passenger gates within this common area.
+	Gates []*Gate `json:"gates,omitempty"`
+	// Checkpoints lists the security checkpoints within this common area.
+	Checkpoints []*Checkpoint `json:"checkpoints,omitempty"`
+	// Galleries lists the SFO Museum galleries within this common area.
+	Galleries []*Gallery `json:"galleries,omitempty"`
+	// PublicArt lists the public art works within this common area.
+	PublicArt []*PublicArt `json:"publicart,omitempty"`
+	// ObservationDecks lists the observation decks within this common area (for example, T2).
 	ObservationDecks []*ObservationDeck `json:"observationdecks,omitempty"` // for example T2
-	Museums          []*Museum          `json:"museums,omitempty"`          // for example AML
+	// Museums lists the dedicated museum spaces within this common area (for example, AML).
+	Museums []*Museum `json:"museums,omitempty"` // for example AML
 }
 
+// Id returns the Who's On First ID for this common area.
 func (c *CommonArea) Id() int64 {
 	return c.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this common area.
 func (c *CommonArea) AltId() string {
 	return c.SFOId
 }
 
+// Placetype returns "commonarea".
 func (c *CommonArea) Placetype() string {
 	return "commonarea"
 }
 
+// Walk invokes cb for each descendant element in this common area.
 func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	for _, g := range c.Gates {
@@ -95,11 +107,13 @@ func (c *CommonArea) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this common area and its descendants to wr.
 func (ca *CommonArea) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 
 	return elementTree(ctx, ca, r, wr, indent)
 }
 
+// DeriveCommonAreas queries db for common area child records of parent_id and populates their descendants.
 func DeriveCommonAreas(ctx context.Context, db *sql.DB, parent_id int64) ([]*CommonArea, error) {
 
 	slog.Debug("Derive common areas", "parent", parent_id)

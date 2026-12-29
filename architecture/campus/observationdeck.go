@@ -11,27 +11,35 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type ObservationDeck is a lightweight data structure to represent observation decks at SFO with pointers its descendants.
+// ObservationDeck is a lightweight data structure representing an observation deck at SFO with pointers to its descendants.
 type ObservationDeck struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64        `json:"id"`
-	SFOId         string       `json:"sfo:id"`
-	PublicArt     []*PublicArt `json:"publicart,omitempty"`
-	Galleries     []*Gallery   `json:"galleries,omitempty"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this observation deck.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this observation deck.
+	SFOId string `json:"sfo:id"`
+	// PublicArt lists the public art works within this observation deck.
+	PublicArt []*PublicArt `json:"publicart,omitempty"`
+	// Galleries lists the SFO Museum galleries within this observation deck.
+	Galleries []*Gallery `json:"galleries,omitempty"`
 }
 
+// Id returns the Who's On First ID for this observation deck.
 func (od *ObservationDeck) Id() int64 {
 	return od.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this observation deck.
 func (od *ObservationDeck) AltId() string {
 	return od.SFOId
 }
 
+// Placetype returns "observationdeck".
 func (od *ObservationDeck) Placetype() string {
 	return "observationdeck"
 }
 
+// Walk invokes cb for each public art work and gallery in this observation deck.
 func (od *ObservationDeck) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	for _, pa := range od.PublicArt {
@@ -55,10 +63,12 @@ func (od *ObservationDeck) Walk(ctx context.Context, cb ElementCallbackFunc) err
 	return nil
 }
 
+// AsTree writes an indented text representation of this observation deck and its descendants to wr.
 func (od *ObservationDeck) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 	return elementTree(ctx, od, r, wr, indent)
 }
 
+// DeriveObservationDecks queries db for observation deck child records of t_id and populates their descendants.
 func DeriveObservationDecks(ctx context.Context, db *sql.DB, t_id int64) ([]*ObservationDeck, error) {
 
 	slog.Debug("Derive observation decks", "parent id", t_id)

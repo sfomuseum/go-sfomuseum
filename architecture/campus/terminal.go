@@ -11,27 +11,35 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type Terminal is a lightweight data structure to represent terminals at SFO with pointers its descendants.
+// Terminal is a lightweight data structure representing a terminal at SFO with pointers to its descendants.
 type Terminal struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64           `json:"id"`
-	SFOId         string          `json:"sfo:id"`
-	CommonAreas   []*CommonArea   `json:"commonareas,omitempty"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this terminal.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this terminal.
+	SFOId string `json:"sfo:id"`
+	// CommonAreas lists the common areas within this terminal.
+	CommonAreas []*CommonArea `json:"commonareas,omitempty"`
+	// BoardingAreas lists the boarding areas within this terminal.
 	BoardingAreas []*BoardingArea `json:"boardingareas,omitempty"`
 }
 
+// Id returns the Who's On First ID for this terminal.
 func (t *Terminal) Id() int64 {
 	return t.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this terminal.
 func (t *Terminal) AltId() string {
 	return t.SFOId
 }
 
+// Placetype returns "terminal".
 func (t *Terminal) Placetype() string {
 	return "terminal"
 }
 
+// Walk invokes cb for each boarding area and common area in this terminal.
 func (t *Terminal) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	for _, ba := range t.BoardingAreas {
@@ -55,10 +63,12 @@ func (t *Terminal) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this terminal and its descendants to wr.
 func (t *Terminal) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 	return elementTree(ctx, t, r, wr, indent)
 }
 
+// DeriveTerminals queries db for terminal child records of sfo_id and populates their descendants.
 func DeriveTerminals(ctx context.Context, db *sql.DB, sfo_id int64) ([]*Terminal, error) {
 
 	slog.Debug("Derive terminals", "parent id", sfo_id)

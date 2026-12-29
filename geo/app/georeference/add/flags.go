@@ -27,6 +27,7 @@ var access_token_uri string
 var references multi.KeyValueString
 var depictions multi.MultiInt64
 
+// DefaultFlagSet returns a default `flag.FlagSet` configured for the georeference add application.
 func DefaultFlagSet(ctx context.Context) *flag.FlagSet {
 
 	fs := flagset.NewFlagSet("reference")

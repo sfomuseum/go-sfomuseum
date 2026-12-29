@@ -11,6 +11,8 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
+// CompilePublicArtWorksData iterates over the Who's On First records described by
+// iterator_uri and iterator_sources and compiles non-alternate records into a slice of PublicArtWork values.
 func CompilePublicArtWorksData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*PublicArtWork, error) {
 
 	lookup := make([]*PublicArtWork, 0)

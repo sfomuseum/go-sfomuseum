@@ -12,6 +12,10 @@ import (
 	os_document "github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document"
 )
 
+// SFOMuseumPrepareDocumentFunc returns a github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document.PrepareDocumentFunc
+// that prepares an SFO Museum Who's On First record for OpenSearch indexing. It populates
+// `millsfield:count_images`, normalizes Instagram `taken_at` timestamps to RFC3339 and lowercases
+// Instagram hashtags, and removes empty `sfomuseum:date_start` and `sfomuseum:date_end` properties.
 func SFOMuseumPrepareDocumentFunc() os_document.PrepareDocumentFunc {
 
 	sfom_f := func(ctx context.Context, body []byte) ([]byte, error) {

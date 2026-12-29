@@ -1,33 +1,43 @@
-// package campus provides methods for working with the SFO airport campus.
+// Package campus provides methods for working with the SFO airport campus.
 package campus
 
 import (
 	"context"
 )
 
-// type Campus is a lightweight data structure to represent the SFO campus with pointers its descendants.
+// Campus is a lightweight data structure representing the SFO campus with pointers to its descendants.
 type Campus struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64        `json:"id"`
-	SFOId         string       `json:"sfo:id"`
-	Complex       *Complex     `json:"complex"`
-	Garages       []*Garage    `json:"garages"`
-	Hotels        []*Hotel     `json:"hotels"`
-	PublicArt     []*PublicArt `json:"buildings,omitempty"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for the campus.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for the campus.
+	SFOId string `json:"sfo:id"`
+	// Complex is the terminal complex within the campus.
+	Complex *Complex `json:"complex"`
+	// Garages lists the parking garages within the campus.
+	Garages []*Garage `json:"garages"`
+	// Hotels lists the hotels within the campus.
+	Hotels []*Hotel `json:"hotels"`
+	// PublicArt lists the public art works directly under the campus.
+	PublicArt []*PublicArt `json:"buildings,omitempty"`
 }
 
+// Id returns the Who's On First ID for the campus.
 func (c *Campus) Id() int64 {
 	return c.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for the campus.
 func (c *Campus) AltId() string {
 	return c.SFOId
 }
 
+// Placetype returns "campus".
 func (c *Campus) Placetype() string {
 	return "campus"
 }
 
+// Walk invokes cb for the campus complex and each garage, hotel, and public art element.
 func (c *Campus) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	err := cb(ctx, c.Complex)

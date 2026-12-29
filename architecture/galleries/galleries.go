@@ -1,4 +1,4 @@
-// package galleries provides methods for working with boarding galleries at SFO.
+// Package galleries provides methods for working with SFO Museum galleries at SFO.
 package galleries
 
 import (
@@ -10,30 +10,31 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/architecture"
 )
 
-// type Gallery is a struct representing a passenger gallery at SFO.
+// Gallery represents an SFO Museum gallery at SFO.
 type Gallery struct {
-	// The Who's On First ID associated with this gallery.
+	// WhosOnFirstId is the Who's On First ID associated with this gallery.
 	WhosOnFirstId int64 `json:"wof:id"`
-	// The SFO Museum ID associated with this gallery.
+	// SFOMuseumId is the SFO Museum ID associated with this gallery.
 	SFOMuseumId int64 `json:"sfomuseum:id"`
-	// The map label (ID) associated with this gallery.
+	// MapId is the map label (ID) associated with this gallery.
 	MapId string `json:"map_id"`
-	// The name of this gallery.
+	// Name is the name of this gallery.
 	Name string `json:"wof:name"`
-	// The (EDTF) inception date for the gallery
+	// Inception is the EDTF inception date for the gallery.
 	Inception string `json:"edtf:inception"`
-	// The (EDTF) cessation date for the gallery
+	// Cessation is the EDTF cessation date for the gallery.
 	Cessation string `json:"edtf:cessation"`
-	// A Who's On First "existential" (`KnownUnknownFlag`) flag signaling the gallery's status
+	// IsCurrent is a Who's On First existential flag signaling the gallery's current status.
 	IsCurrent int64 `json:"mz:is_current"`
 }
 
-// String() will return the name of the gallery.
+// String returns a formatted summary string for the gallery.
 func (g *Gallery) String() string {
 	return fmt.Sprintf("%d#%d %s %s-%s (%d)", g.WhosOnFirstId, g.SFOMuseumId, g.Name, g.Inception, g.Cessation, g.IsCurrent)
 }
 
-// Return the Gallery matching 'code' that was active for 'date'. Multiple matches throw an error.
+// FindGalleryForDate returns the Gallery matching code that was active on date.
+// Multiple matches return a MultipleCandidates error.
 func FindGalleryForDate(ctx context.Context, code string, date string) (*Gallery, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -45,7 +46,7 @@ func FindGalleryForDate(ctx context.Context, code string, date string) (*Gallery
 	return FindGalleryForDateWithLookup(ctx, lookup, code, date)
 }
 
-// Return all the Galleries matching 'code' that were active for 'date'.
+// FindAllGalleriesForDate returns all Galleries matching code that were active on date.
 func FindAllGalleriesForDate(ctx context.Context, code string, date string) ([]*Gallery, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -57,7 +58,8 @@ func FindAllGalleriesForDate(ctx context.Context, code string, date string) ([]*
 	return FindAllGalleriesForDateWithLookup(ctx, lookup, code, date)
 }
 
-// Return the current Gallery matching 'code'. Multiple matches throw an error.
+// FindCurrentGallery returns the current Gallery matching code.
+// Multiple matches return a MultipleCandidates error.
 func FindCurrentGallery(ctx context.Context, code string) (*Gallery, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -69,7 +71,8 @@ func FindCurrentGallery(ctx context.Context, code string) (*Gallery, error) {
 	return FindCurrentGalleryWithLookup(ctx, lookup, code)
 }
 
-// Return the current Gallery matching 'code' with a custom architecture.Lookup instance. Multiple matches throw an error.
+// FindCurrentGalleryWithLookup returns the current Gallery matching code using lookup.
+// Multiple matches return a MultipleCandidates error.
 func FindCurrentGalleryWithLookup(ctx context.Context, lookup architecture.Lookup, code string) (*Gallery, error) {
 
 	current, err := FindGalleriesCurrentWithLookup(ctx, lookup, code)
@@ -89,7 +92,7 @@ func FindCurrentGalleryWithLookup(ctx context.Context, lookup architecture.Looku
 
 }
 
-// Returns all Gallery instances matching 'code' that are marked as current.
+// FindGalleriesCurrent returns all Gallery instances matching code that are marked as current.
 func FindGalleriesCurrent(ctx context.Context, code string) ([]*Gallery, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -101,7 +104,7 @@ func FindGalleriesCurrent(ctx context.Context, code string) ([]*Gallery, error) 
 	return FindGalleriesCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Gallery instances matching 'code' that are marked as current with a custom architecture.Lookup instance.
+// FindGalleriesCurrentWithLookup returns all Gallery instances matching code that are marked as current using lookup.
 func FindGalleriesCurrentWithLookup(ctx context.Context, lookup architecture.Lookup, code string) ([]*Gallery, error) {
 
 	rsp, err := lookup.Find(ctx, code)
@@ -127,7 +130,8 @@ func FindGalleriesCurrentWithLookup(ctx context.Context, lookup architecture.Loo
 	return current, nil
 }
 
-// Return the Gallery matching 'code' that was active for 'date' using 'lookup'. Multiple matches throw an error.
+// FindGalleryForDateWithLookup returns the Gallery matching code that was active on date using lookup.
+// Multiple matches return a MultipleCandidates error.
 func FindGalleryForDateWithLookup(ctx context.Context, lookup architecture.Lookup, code string, date string) (*Gallery, error) {
 
 	galleries, err := FindAllGalleriesForDateWithLookup(ctx, lookup, code, date)
@@ -147,7 +151,7 @@ func FindGalleryForDateWithLookup(ctx context.Context, lookup architecture.Looku
 
 }
 
-// Return all the Gallerys matching 'code' that were active for 'date' using 'lookup'.
+// FindAllGalleriesForDateWithLookup returns all Galleries matching code that were active on date using lookup.
 func FindAllGalleriesForDateWithLookup(ctx context.Context, lookup architecture.Lookup, code string, date string) ([]*Gallery, error) {
 
 	rsp, err := lookup.Find(ctx, code)

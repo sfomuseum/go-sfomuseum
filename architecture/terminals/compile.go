@@ -13,9 +13,9 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
-// CompileTerminalsData will generate a list of `Terminal` struct to be used as the source data for an `SFOMuseumLookup` instance.
-// The list of terminal are compiled by iterating over one or more source. `iterator_uri` is a valid `whosonfirst/go-whosonfirst-iterate` URI
-// and `iterator_sources` are one more (iterator) URIs to process.
+// CompileTerminalsData generates a list of Terminal structs to be used as the source data for a TerminalsLookup instance.
+// The list of terminals is compiled by iterating over one or more sources. iterator_uri is a valid
+// github.com/whosonfirst/go-whosonfirst/v5/iterate URI and iterator_sources are one or more source URIs to process.
 func CompileTerminalsData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*Terminal, error) {
 
 	lookup := make([]*Terminal, 0)

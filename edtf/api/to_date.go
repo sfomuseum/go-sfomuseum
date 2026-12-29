@@ -8,6 +8,8 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/edtf"
 )
 
+// ToEDTFDateHandler returns an http.HandlerFunc that converts the "date" query parameter
+// into a parsed EDTF date and writes it as JSON.
 func ToEDTFDateHandler() (http.HandlerFunc, error) {
 
 	fn := func(rsp http.ResponseWriter, req *http.Request) {

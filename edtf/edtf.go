@@ -12,6 +12,7 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/edtf/re"
 )
 
+// ToEDTFDate converts an SFO Museum date string to an EDTF string and parses it into an EDTFDate.
 func ToEDTFDate(raw string) (*_edtf.EDTFDate, error) {
 
 	edtf_str, err := ToEDTFString(raw)
@@ -23,6 +24,8 @@ func ToEDTFDate(raw string) (*_edtf.EDTFDate, error) {
 	return parser.ParseString(edtf_str)
 }
 
+// ToEDTFString converts an SFO Museum date string into its corresponding EDTF string representation.
+// It returns an error from edtf/errors if raw does not match any supported date pattern.
 func ToEDTFString(raw string) (string, error) {
 
 	if re.MY.MatchString(raw) {
@@ -68,6 +71,8 @@ func ToEDTFString(raw string) (string, error) {
 	return "", errors.Invalid()
 }
 
+// EDTFStringFromMY converts a month/year date string (for example "01/2006" or "c. 1/1950")
+// matching re.MY into an EDTF string.
 func EDTFStringFromMY(raw string) (string, error) {
 
 	m := re.MY.FindStringSubmatch(raw)
@@ -114,6 +119,8 @@ func EDTFStringFromMY(raw string) (string, error) {
 	return edtf_str, nil
 }
 
+// EDTFStringFromMYLongForm converts a long-form month and year string (for example "January 2006")
+// matching re.MY_LONGFORM into an EDTF string.
 func EDTFStringFromMYLongForm(raw string) (string, error) {
 
 	m := re.MY_LONGFORM.FindStringSubmatch(raw)
@@ -131,6 +138,8 @@ func EDTFStringFromMYLongForm(raw string) (string, error) {
 	return t.Format("2006-01"), nil
 }
 
+// EDTFStringFromMDY converts a month/day/year date string (for example "01/02/2006" or "c. 1/2/1950")
+// matching re.MDY into an EDTF string.
 func EDTFStringFromMDY(raw string) (string, error) {
 
 	m := re.MDY.FindStringSubmatch(raw)
@@ -179,6 +188,8 @@ func EDTFStringFromMDY(raw string) (string, error) {
 	return edtf_str, nil
 }
 
+// EDTFStringFromEARLY converts an "early" decade string (for example "early 1950s")
+// matching re.EARLY into an EDTF interval covering January through April of that year.
 func EDTFStringFromEARLY(raw string) (string, error) {
 
 	m := re.EARLY.FindStringSubmatch(raw)
@@ -199,6 +210,8 @@ func EDTFStringFromEARLY(raw string) (string, error) {
 	return formatWithSemestral(yyyy, 1, 4, circa)
 }
 
+// EDTFStringFromMID converts a "mid" decade string (for example "mid 1950s")
+// matching re.MID into an EDTF interval covering May through August of that year.
 func EDTFStringFromMID(raw string) (string, error) {
 
 	m := re.MID.FindStringSubmatch(raw)
@@ -219,6 +232,8 @@ func EDTFStringFromMID(raw string) (string, error) {
 	return formatWithSemestral(yyyy, 5, 8, circa)
 }
 
+// EDTFStringFromLATE converts a "late" decade string (for example "late 1950s")
+// matching re.LATE into an EDTF interval covering September through December of that year.
 func EDTFStringFromLATE(raw string) (string, error) {
 
 	m := re.LATE.FindStringSubmatch(raw)
@@ -263,6 +278,8 @@ func formatWithSemestral(yyyy int, start int, end int, circa string) (string, er
 	return edtf_str, nil
 }
 
+// EDTFStringFromDECADE converts a decade string (for example "1980s" or "c. 1980s")
+// matching re.DECADE into an EDTF string.
 func EDTFStringFromDECADE(raw string) (string, error) {
 
 	m := re.DECADE.FindStringSubmatch(raw)
@@ -285,6 +302,8 @@ func EDTFStringFromDECADE(raw string) (string, error) {
 	return edtf_str, nil
 }
 
+// EDTFStringFromRANGE converts a year range string (for example "1950-1960" or "c. 1950 - 1960")
+// matching re.RANGE into an EDTF interval string.
 func EDTFStringFromRANGE(raw string) (string, error) {
 
 	m := re.RANGE.FindStringSubmatch(raw)
@@ -306,6 +325,8 @@ func EDTFStringFromRANGE(raw string) (string, error) {
 	return edtf_str, nil
 }
 
+// EDTFStringFromYYYY converts a four-digit year string (for example "1950", "-0500", or "c. 1950")
+// matching re.YYYY into an EDTF string.
 func EDTFStringFromYYYY(raw string) (string, error) {
 
 	m := re.YYYY.FindStringSubmatch(raw)
@@ -344,6 +365,8 @@ func EDTFStringFromYYYY(raw string) (string, error) {
 	return edtf_str, nil
 }
 
+// EDTFStringFromMDYHUMAN converts a human-readable month-day-year string (for example "Jan 2, 2006")
+// matching re.MDYHUMAN into an EDTF string.
 func EDTFStringFromMDYHUMAN(raw string) (string, error) {
 
 	m := re.MDYHUMAN.FindStringSubmatch(raw)

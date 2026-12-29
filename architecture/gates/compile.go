@@ -12,9 +12,9 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
-// CompileGatesData will generate a list of `Gate` struct to be used as the source data for an `SFOMuseumLookup` instance.
-// The list of gate are compiled by iterating over one or more source. `iterator_uri` is a valid `whosonfirst/go-whosonfirst-iterate` URI
-// and `iterator_sources` are one more (iterator) URIs to process.
+// CompileGatesData generates a list of Gate structs to be used as the source data for a GatesLookup instance.
+// The list of gates is compiled by iterating over one or more sources. iterator_uri is a valid
+// github.com/whosonfirst/go-whosonfirst/v5/iterate URI and iterator_sources are one or more source URIs to process.
 func CompileGatesData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*Gate, error) {
 
 	lookup := make([]*Gate, 0)

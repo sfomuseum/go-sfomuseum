@@ -27,6 +27,7 @@ var access_token_uri string
 var depictions multi.MultiInt64
 var verbose bool
 
+// DefaultFlagSet returns a default `flag.FlagSet` configured for the geotag remove application.
 func DefaultFlagSet(ctx context.Context) *flag.FlagSet {
 
 	fs := flagset.NewFlagSet("geotag")

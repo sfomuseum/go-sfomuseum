@@ -33,28 +33,28 @@ import (
 // A depiction is assumed to be the record for an image or some other piece of media. A subject is assumed to be
 // the record for an object.
 type AssignReferencesOptions struct {
-	// A valid whosonfirst/go-reader.Reader instance for reading depiction features. A depiction might be an image of a collection object.
+	// DepictionReader is a valid whosonfirst/go-reader/v2.Reader instance for reading depiction features. A depiction might be an image of a collection object.
 	DepictionReader reader.Reader
-	// A valid whosonfirst/go-reader.Reader instance for reading subject features. A subject might be a collection object (rather than any one image (depiction) of that objec)
+	// SubjectReader is a valid whosonfirst/go-reader/v2.Reader instance for reading subject features. A subject might be a collection object (rather than any one image (depiction) of that object).
 	SubjectReader reader.Reader
-	// A valid whosonfirst/go-reader.Reader instance for reading Who's On First features.
+	// WhosOnFirstReader is a valid whosonfirst/go-reader/v2.Reader instance for reading Who's On First features.
 	WhosOnFirstReader reader.Reader
-	// A valid whosonfirst/go-reader.Reader instance for reading a "default geometry" features.
+	// DefaultGeometryFeatureId is the Who's On First ID of the feature used to derive a default geometry.
 	DefaultGeometryFeatureId int64
-	// Author is the name of a person to associate with commit messages if using a `githubapi://` writer
+	// Author is the name of a person to associate with commit messages if using a `githubapi://` writer.
 	Author string
-	// SourceGeomSuffix is an additional suffix to append to 'src:geom' properties (default is "sfomuseum#geoference")
+	// SourceGeomSuffix is an additional suffix to append to 'src:geom' properties (default is "sfomuseum#georeference").
 	SourceGeomSuffix string
-	// DepictionWriterURI is the URI used to create `DepictionWriter`; it is a temporary necessity to be removed with the go-writer/v3 (clone) release
+	// DepictionWriterURI is the URI used to create `DepictionWriter`; it is a temporary necessity to be removed with the go-writer/v3 (clone) release.
 	DepictionWriterURI string
-	// SubjectWriterURI is the URI used to create `SubjectWriter`; it is a temporary necessity to be removed with the go-writer/v3 (clone) release
+	// SubjectWriterURI is the URI used to create `SubjectWriter`; it is a temporary necessity to be removed with the go-writer/v3 (clone) release.
 	SubjectWriterURI string
-	// A valid whosonfirst/go-reader.Reader instance for reading "sfomuseum" features (for example the aviation collection).
+	// SFOMuseumReader is a valid whosonfirst/go-reader/v2.Reader instance for reading "sfomuseum" features (for example the aviation collection).
 	SFOMuseumReader reader.Reader
 }
 
-// AssignReferences updates records associated with 'depiction_id' (that is the depiction record itself and it's "parent" object record)
-// and 'refs'. An alternate geometry file will be created for each element in 'ref' and a multi-point geometry (derived from 'refs') will
+// AssignReferences updates records associated with 'depiction_id' (that is the depiction record itself and its "parent" object record)
+// and 'refs'. An alternate geometry file will be created for each element in 'refs' and a multi-point geometry (derived from 'refs') will
 // be assigned to the depiction and parent (subject) record.
 func AssignReferences(ctx context.Context, opts *AssignReferencesOptions, depiction_id int64, refs ...*Reference) ([]byte, error) {
 

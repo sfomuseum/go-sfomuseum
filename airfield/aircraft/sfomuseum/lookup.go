@@ -24,8 +24,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// SFOMuseumLookupFunc populates the package lookup table when invoked.
 type SFOMuseumLookupFunc func(context.Context)
 
+// SFOMuseumLookup implements aircraft.AircraftLookup backed by SFO Museum aircraft data.
 type SFOMuseumLookup struct {
 	aircraft.AircraftLookup
 }
@@ -37,16 +39,16 @@ func init() {
 	lookup_idx = int64(0)
 }
 
-// NewSFOMuseumLookup will return an `aircraft.AircraftLookup` instance. By default the lookup table is derived from precompiled (embedded) data in `data/aircraft-sfomuseum.json`
-// by passing in `sfomuseum://` as the URI. It is also possible to create a new lookup table with the following URI options:
+// NewSFOMuseumLookup returns an aircraft.AircraftLookup instance. By default it loads precompiled embedded data
+// from DATA_JSON via "sfomuseum://". Supported URI variants also include:
 //
-//	`sfomuseum://github`
+//	sfomuseum://github
 //
-// This will cause the lookup table to be derived from the data stored at https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-airfield/main/data/aircraft-sfomuseum.json. This might be desirable if there have been updates to the underlying data that are not reflected in the locally installed package's pre-compiled data.
+// Loads remote data from DATA_GITHUB.
 //
-//	`sfomuseum://iterator?uri={URI}&source={SOURCE}`
+//	sfomuseum://iterator?uri={URI}&source={SOURCE}
 //
-// This will cause the lookup table to be derived, at runtime, from data emitted by a `whosonfirst/go-whosonfirst-iterate` instance. `{URI}` should be a valid `whosonfirst/go-whosonfirst-iterate/iterator` URI and `{SOURCE}` is one or more URIs for the iterator to process.
+// Compiles data at runtime using a github.com/whosonfirst/go-whosonfirst/v5/iterate iterator.
 func NewSFOMuseumLookup(ctx context.Context, uri string) (aircraft.AircraftLookup, error) {
 
 	u, err := url.Parse(uri)
@@ -104,9 +106,8 @@ func NewSFOMuseumLookup(ctx context.Context, uri string) (aircraft.AircraftLooku
 
 }
 
-// NewSFOMuseumLookup will return an `SFOMuseumLookupFunc` function instance that, when invoked, will populate an `aircraft.AircraftLookup` instance with data stored in `r`.
-// `r` will be closed when the `SFOMuseumLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/sfomuseum.json`.
+// NewSFOMuseumLookupFuncWithReader decodes JSON aircraft data from r (closing r immediately)
+// and returns an SFOMuseumLookupFunc that populates the lookup table when invoked.
 func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) SFOMuseumLookupFunc {
 
 	defer r.Close()
@@ -128,7 +129,8 @@ func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) SFOM
 	return NewSFOMuseumLookupFuncWithAircraft(ctx, aircraft_list)
 }
 
-// NewSFOMuseumLookup will return an `SFOMuseumLookupFunc` function instance that, when invoked, will populate an `aircraft.AircraftLookup` instance with data stored in `aircraft_list`.
+// NewSFOMuseumLookupFuncWithAircraft returns an SFOMuseumLookupFunc that populates the lookup table
+// with aircraft_list when invoked.
 func NewSFOMuseumLookupFuncWithAircraft(ctx context.Context, aircraft_list []*Aircraft) SFOMuseumLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -153,7 +155,7 @@ func NewSFOMuseumLookupFuncWithAircraft(ctx context.Context, aircraft_list []*Ai
 	return lookup_func
 }
 
-// NewSFOMuseumLookupWithLookupFunc will return an `aircraft.AircraftLookup` instance derived by data compiled using `lookup_func`.
+// NewSFOMuseumLookupWithLookupFunc returns an aircraft.AircraftLookup instance initialized once using lookup_func.
 func NewSFOMuseumLookupWithLookupFunc(ctx context.Context, lookup_func SFOMuseumLookupFunc) (aircraft.AircraftLookup, error) {
 
 	fn := func() {
@@ -170,6 +172,8 @@ func NewSFOMuseumLookupWithLookupFunc(ctx context.Context, lookup_func SFOMuseum
 	return &l, nil
 }
 
+// NewSFOMuseumLookupFromIterator compiles aircraft data from iterator_sources using iterator_uri
+// and returns an aircraft.AircraftLookup instance initialized with that data.
 func NewSFOMuseumLookupFromIterator(ctx context.Context, iterator_uri string, iterator_sources ...string) (aircraft.AircraftLookup, error) {
 
 	aircraft_data, err := CompileAircraftData(ctx, iterator_uri, iterator_sources...)
@@ -182,6 +186,7 @@ func NewSFOMuseumLookupFromIterator(ctx context.Context, iterator_uri string, it
 	return NewSFOMuseumLookupWithLookupFunc(ctx, lookup_func)
 }
 
+// Find returns all *Aircraft records matching code, or aircraft.NotFound if no matching records exist.
 func (l *SFOMuseumLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -210,6 +215,7 @@ func (l *SFOMuseumLookup) Find(ctx context.Context, code string) ([]any, error) 
 	return aircraft, nil
 }
 
+// Append indexes data (expected to be *Aircraft) into the lookup table.
 func (l *SFOMuseumLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Aircraft))
 }

@@ -33,13 +33,20 @@ func init() {
 	tokenizer = sentences.NewSentenceTokenizer(training)
 }
 
+// Caption represents a parsed Instagram post caption.
 type Caption struct {
-	Body     string   `json:"body"`
-	Excerpt  string   `json:"excerpt"`
+	// Body is the caption text with trailing hashtags, user mentions, and separators removed.
+	Body string `json:"body"`
+	// Excerpt is the first sentence extracted from Body.
+	Excerpt string `json:"excerpt"`
+	// Hashtags is the list of hashtags extracted from the end of the caption.
 	Hashtags []string `json:"hashtags"`
-	Users    []string `json:"users"`
+	// Users is the list of user mentions extracted from the end of the caption.
+	Users []string `json:"users"`
 }
 
+// ExpandCaption parses the "caption" JSON string property in 'body' using ParseCaption
+// and replaces it with the resulting structured Caption object.
 func ExpandCaption(ctx context.Context, body []byte) ([]byte, error) {
 
 	caption_rsp := gjson.GetBytes(body, "caption")
@@ -65,6 +72,8 @@ func ExpandCaption(ctx context.Context, body []byte) ([]byte, error) {
 	return body, nil
 }
 
+// ParseCaption parses an Instagram caption string into a Caption struct containing
+// the cleaned body text, first-sentence excerpt, trailing hashtags, and user mentions.
 func ParseCaption(ctx context.Context, body string) (*Caption, error) {
 
 	m := re_hashtag.FindStringSubmatch(body)

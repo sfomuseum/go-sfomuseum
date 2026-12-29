@@ -15,10 +15,14 @@ import (
 
 // WhosOnFirstAltFeature is a struct defining a GeoJSON Feature for alternate geometries.
 type WhosOnFirstAltFeature struct {
-	Id         int64             `json:"id"`
-	Type       string            `json:"type"`
-	Properties map[string]any    `json:"properties"`
-	Geometry   *geojson.Geometry `json:"geometry"`
+	// Id is the Who's On First numeric identifier for the feature.
+	Id int64 `json:"id"`
+	// Type is the GeoJSON object type (typically "Feature").
+	Type string `json:"type"`
+	// Properties holds the feature's GeoJSON properties map.
+	Properties map[string]any `json:"properties"`
+	// Geometry is the feature's alternate GeoJSON geometry.
+	Geometry *geojson.Geometry `json:"geometry"`
 }
 
 // FormatAltFeature formats 'f' and removes any top-level `bbox` properties.

@@ -13,14 +13,14 @@ import (
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
-// DeriveMultiPointFromIds generates a new `geojson.Geometry` MultiPoint instance derived from the (planar)
+// DeriveMultiPointFromIds generates a new `orb.MultiPoint` geometry derived from the (planar)
 // centroids of the geometries associated with 'ids'.
 //
-// If a feature associated with an ID has a 'MultiPoint' geometry each of those points will be assign to the
+// If a feature associated with an ID has a 'MultiPoint' geometry each of those points will be assigned to the
 // final geometry (rather than deriving a centroid).
 //
 // If a feature associated with an ID has either "lbl:" or "geotag:" latitude and longitude properties those
-// will be used in place of a centroid derived from the features geometry.
+// will be used in place of a centroid derived from the feature's geometry.
 func DeriveMultiPointFromIds(ctx context.Context, r reader.Reader, ids ...int64) (orb.Geometry, error) {
 
 	done_ch := make(chan bool)
@@ -111,10 +111,10 @@ func DeriveMultiPointFromIds(ctx context.Context, r reader.Reader, ids ...int64)
 	return DeriveMultiPointFromGeoms(ctx, geoms...)
 }
 
-// DeriveMultiPointFromGeoms generates a new `geojson.Geometry` MultiPoint instance derived from the (planar)
+// DeriveMultiPointFromGeoms generates a new `orb.MultiPoint` geometry derived from the (planar)
 // centroids of the geometries associated with 'geoms'.
 //
-// If a feature associated with an ID has a 'MultiPoint' geometry each of those points will be assign to the
+// If an element of 'geoms' has a 'MultiPoint' geometry each of those points will be assigned to the
 // final geometry (rather than deriving a centroid).
 func DeriveMultiPointFromGeoms(ctx context.Context, geoms ...orb.Geometry) (orb.Geometry, error) {
 

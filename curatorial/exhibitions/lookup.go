@@ -23,8 +23,10 @@ var lookup_idx int64
 var lookup_init sync.Once
 var lookup_init_err error
 
+// ExhibitionsLookupFunc populates the package lookup table when invoked.
 type ExhibitionsLookupFunc func(context.Context)
 
+// ExhibitionsLookup implements curatorial.Lookup backed by SFO Museum exhibition data.
 type ExhibitionsLookup struct {
 	curatorial.Lookup
 }
@@ -35,16 +37,17 @@ func init() {
 	lookup_idx = int64(0)
 }
 
-// NewLookup will return an `curatorial.Lookup` instance. By default the lookup table is derived from precompiled (embedded) data in `data/exhibitions.json`
-// by passing in `exhibitions://` as the URI. It is also possible to create a new lookup table with the following URI options:
+// NewLookup returns a curatorial.Lookup instance backed by SFO Museum exhibition data.
+// By default it loads precompiled embedded data from exhibitions.json via "exhibitions://".
+// Supported URI host variants also include:
 //
-//	`exhibitions://github`
+//	exhibitions://github
 //
-// This will cause the lookup table to be derived from the data stored at https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-curatorial/main/data/exhibitions.json. This might be desirable if there have been updates to the underlying data that are not reflected in the locally installed package's pre-compiled data.
+// Loads remote data from https://raw.githubusercontent.com/sfomuseum/go-sfomuseum-curatorial/main/data/exhibitions.json.
 //
-//	`exhibitions://iterator?uri={URI}&source={SOURCE}`
+//	exhibitions://iterator?uri={URI}&source={SOURCE}
 //
-// This will cause the lookup table to be derived, at runtime, from data emitted by a `whosonfirst/go-whosonfirst-iterate` instance. `{URI}` should be a valid `whosonfirst/go-whosonfirst-iterate/iterator` URI and `{SOURCE}` is one or more URIs for the iterator to process.
+// Compiles data at runtime using a github.com/whosonfirst/go-whosonfirst/v5/iterate iterator.
 func NewLookup(ctx context.Context, uri string) (curatorial.Lookup, error) {
 
 	u, err := url.Parse(uri)
@@ -91,9 +94,8 @@ func NewLookup(ctx context.Context, uri string) (curatorial.Lookup, error) {
 	}
 }
 
-// NewLookup will return an `ExhibitionsLookupFunc` function instance that, when invoked, will populate an `curatorial.Lookup` instance with data stored in `r`.
-// `r` will be closed when the `ExhibitionsLookupFunc` function instance is invoked.
-// It is assumed that the data in `r` will be formatted in the same way as the procompiled (embedded) data stored in `data/sfomuseum.json`.
+// NewLookupFuncWithReader decodes JSON exhibition data from r (closing r immediately)
+// and returns an ExhibitionsLookupFunc that populates the lookup table when invoked.
 func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ExhibitionsLookupFunc {
 
 	defer r.Close()
@@ -115,7 +117,8 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ExhibitionsLo
 	return NewLookupFuncWithExhibitions(ctx, exhibitions_list)
 }
 
-// NewLookup will return an `ExhibitionsLookupFunc` function instance that, when invoked, will populate an `curatorial.Lookup` instance with data stored in `exhibitions_list`.
+// NewLookupFuncWithExhibitions returns an ExhibitionsLookupFunc that populates the lookup table
+// with exhibitions_list when invoked.
 func NewLookupFuncWithExhibitions(ctx context.Context, exhibitions_list []*Exhibition) ExhibitionsLookupFunc {
 
 	lookup_func := func(ctx context.Context) {
@@ -140,7 +143,7 @@ func NewLookupFuncWithExhibitions(ctx context.Context, exhibitions_list []*Exhib
 	return lookup_func
 }
 
-// NewLookupWithLookupFunc will return an `curatorial.Lookup` instance derived by data compiled using `lookup_func`.
+// NewLookupWithLookupFunc returns a curatorial.Lookup instance initialized once using lookup_func.
 func NewLookupWithLookupFunc(ctx context.Context, lookup_func ExhibitionsLookupFunc) (curatorial.Lookup, error) {
 
 	fn := func() {
@@ -157,6 +160,8 @@ func NewLookupWithLookupFunc(ctx context.Context, lookup_func ExhibitionsLookupF
 	return &l, nil
 }
 
+// NewLookupFromIterator compiles exhibition data from iterator_sources using iterator_uri
+// and returns a curatorial.Lookup instance initialized with that data.
 func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_sources ...string) (curatorial.Lookup, error) {
 
 	exhibitions_list, err := CompileExhibitionsData(ctx, iterator_uri, iterator_sources...)
@@ -169,6 +174,7 @@ func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_so
 	return NewLookupWithLookupFunc(ctx, lookup_func)
 }
 
+// Find returns all *Exhibition records matching code, or NotFound if no matching records exist.
 func (l *ExhibitionsLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 	pointers, ok := lookup_table.Load(code)
@@ -197,6 +203,7 @@ func (l *ExhibitionsLookup) Find(ctx context.Context, code string) ([]any, error
 	return candidates, nil
 }
 
+// Append indexes data (expected to be *Exhibition) into the lookup table.
 func (l *ExhibitionsLookup) Append(ctx context.Context, data any) error {
 	return appendData(ctx, lookup_table, data.(*Exhibition))
 }

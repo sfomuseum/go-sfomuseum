@@ -6,6 +6,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// DeriveLabel returns the "properties.sfomuseum:uri" value from the GeoJSON feature in 'body'.
 func DeriveLabel(body []byte) (string, error) {
 
 	uri_rsp := gjson.GetBytes(body, "properties.sfomuseum:uri")

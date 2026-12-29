@@ -13,30 +13,37 @@ import (
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
-// SFO Terminal Complex (1954~ to 1963~)
+// FIRST_SFO_COMPLEX is the Who's On First ID of the first SFO Terminal Complex (1954~ to 1963~).
 // https://millsfield.sfomuseum.org/buildings/1159396329/
 const FIRST_SFO_COMPLEX int64 = 1159396329
 
-// type Complex is a lightweight data structure to represent the terminal complex at SFO with pointers its descendants.
+// Complex is a lightweight data structure representing the terminal complex at SFO with pointers to its descendants.
 type Complex struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64       `json:"id"`
-	SFOId         string      `json:"sfo:id"`
-	Terminals     []*Terminal `json:"terminals"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this terminal complex.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO identifier for this terminal complex.
+	SFOId string `json:"sfo:id"`
+	// Terminals lists the terminals within this complex.
+	Terminals []*Terminal `json:"terminals"`
 }
 
+// Id returns the Who's On First ID for this terminal complex.
 func (c *Complex) Id() int64 {
 	return c.WhosOnFirstId
 }
 
+// AltId returns the SFO identifier for this terminal complex.
 func (c *Complex) AltId() string {
 	return c.SFOId
 }
 
+// Placetype returns "complex".
 func (c *Complex) Placetype() string {
 	return "complex"
 }
 
+// Walk invokes cb for each terminal in this complex.
 func (c *Complex) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 
 	for _, t := range c.Terminals {
@@ -51,12 +58,15 @@ func (c *Complex) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsJSON encodes the complex as JSON and writes it to wr.
 func (c *Complex) AsJSON(ctx context.Context, wr io.Writer) error {
 
 	enc := json.NewEncoder(wr)
 	return enc.Encode(c)
 }
 
+// AsGeoJSONLayers loads GeoJSON features for all descendants of the complex using r
+// and returns them grouped by placetype.
 func (c *Complex) AsGeoJSONLayers(ctx context.Context, r reader.Reader) (map[string]*geojson.FeatureCollection, error) {
 
 	layers_map := make(map[string]*geojson.FeatureCollection)
@@ -102,10 +112,12 @@ func (c *Complex) AsGeoJSONLayers(ctx context.Context, r reader.Reader) (map[str
 	return layers_map, nil
 }
 
+// AsTree writes an indented text representation of this complex and its descendants to wr.
 func (c *Complex) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 	return elementTree(ctx, c, r, wr, indent)
 }
 
+// DeriveAltLookup walks the complex hierarchy and returns a map from alternate SFO IDs to Who's On First IDs.
 func (c *Complex) DeriveAltLookup(ctx context.Context) (map[string]int64, error) {
 
 	lookup_map := make(map[string]int64)
@@ -139,6 +151,8 @@ func (c *Complex) DeriveAltLookup(ctx context.Context) (map[string]int64, error)
 	return lookup_map, nil
 }
 
+// DeriveComplex constructs a Complex and its descendants from db for complex_id.
+// If complex_id is 0, the most recent complex superseding FIRST_SFO_COMPLEX is used.
 func DeriveComplex(ctx context.Context, db *sql.DB, complex_id int64) (*Complex, error) {
 
 	if complex_id == 0 {

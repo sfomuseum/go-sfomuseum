@@ -14,6 +14,8 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 )
 
+// BuildLookup iterates over records at iterator_path using iterator_uri and returns a *sync.Map
+// mapping derived Instagram media IDs (and fallback post media IDs) to their Who's On First IDs.
 func BuildLookup(ctx context.Context, iterator_uri string, iterator_path string) (*sync.Map, error) {
 
 	lookup := new(sync.Map)

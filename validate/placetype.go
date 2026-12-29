@@ -25,6 +25,9 @@ func init() {
 	}
 }
 
+// ValidatePlacetype validates the placetype of the GeoJSON feature in body.
+// If it is not a known SFO Museum placetype, validation falls back to
+// github.com/whosonfirst/go-whosonfirst/v5/validate.ValidatePlacetype.
 func ValidatePlacetype(body []byte) error {
 
 	pt, err := properties.Placetype(body)

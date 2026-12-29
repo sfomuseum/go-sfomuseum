@@ -11,33 +11,41 @@ import (
 	"github.com/whosonfirst/go-reader/v2"
 )
 
-// type PublicArt is a lightweight data structure to represent public art works at SFO.
+// PublicArt is a lightweight data structure representing a public art work at SFO.
 type PublicArt struct {
-	Element       `json:",omitempty"`
-	WhosOnFirstId int64  `json:"id"`
-	SFOId         string `json:"sfomuseum:id"`
+	Element `json:",omitempty"`
+	// WhosOnFirstId is the Who's On First ID for this public art work.
+	WhosOnFirstId int64 `json:"id"`
+	// SFOId is the SFO Museum identifier for this public art work.
+	SFOId string `json:"sfomuseum:id"`
 }
 
+// Id returns the Who's On First ID for this public art work.
 func (pa *PublicArt) Id() int64 {
 	return pa.WhosOnFirstId
 }
 
+// AltId returns the SFO Museum identifier for this public art work.
 func (pa *PublicArt) AltId() string {
 	return pa.SFOId
 }
 
+// Placetype returns "publicart".
 func (pa *PublicArt) Placetype() string {
 	return "publicart"
 }
 
+// Walk is a no-op because public art works have no child elements.
 func (pa *PublicArt) Walk(ctx context.Context, cb ElementCallbackFunc) error {
 	return nil
 }
 
+// AsTree writes an indented text representation of this public art work to wr.
 func (pa *PublicArt) AsTree(ctx context.Context, r reader.Reader, wr io.Writer, indent int) error {
 	return elementTree(ctx, pa, r, wr, indent)
 }
 
+// DerivePublicArt queries db for public art child records of parent_id.
 func DerivePublicArt(ctx context.Context, db *sql.DB, parent_id int64) ([]*PublicArt, error) {
 
 	slog.Debug("Derive public art", "parent id", parent_id)

@@ -11,20 +11,31 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/instagram/media"
 )
 
+// WalkOptions configures channel-based iteration over an Instagram media archive in WalkMedia.
 type WalkOptions struct {
+	// MediaChannel receives JSON-encoded Photo records from the archive.
 	MediaChannel chan []byte
+	// ErrorChannel receives any errors encountered while decoding, marshaling, or filtering records.
 	ErrorChannel chan error
-	DoneChannel  chan bool
-	QuerySet     *query.QuerySet
-}
-
-type WalkWithCallbackOptions struct {
-	Callback WalkMediaCallbackFunc
+	// DoneChannel receives true when WalkMedia finishes processing the archive.
+	DoneChannel chan bool
+	// QuerySet optionally filters which Photo records are sent to MediaChannel.
 	QuerySet *query.QuerySet
 }
 
+// WalkWithCallbackOptions configures callback-based iteration over an Instagram media archive in WalkMediaWithCallback.
+type WalkWithCallbackOptions struct {
+	// Callback is invoked concurrently for each matching Photo record.
+	Callback WalkMediaCallbackFunc
+	// QuerySet optionally filters which Photo records are passed to Callback.
+	QuerySet *query.QuerySet
+}
+
+// WalkMediaCallbackFunc is a callback function invoked for each matching JSON-encoded Photo record.
 type WalkMediaCallbackFunc func(ctx context.Context, media []byte) error
 
+// WalkMediaWithCallback decodes an Instagram media archive from 'media_fh' and invokes
+// opts.Callback concurrently for each Photo matching opts.QuerySet.
 func WalkMediaWithCallback(ctx context.Context, opts *WalkWithCallbackOptions, media_fh io.Reader) error {
 
 	err_ch := make(chan error)
@@ -76,6 +87,9 @@ func WalkMediaWithCallback(ctx context.Context, opts *WalkWithCallbackOptions, m
 	return nil
 }
 
+// WalkMedia decodes an Instagram media archive from 'media_fh' and emits each Photo
+// matching opts.QuerySet as JSON on opts.MediaChannel. It sends any errors to
+// opts.ErrorChannel and signals completion on opts.DoneChannel.
 func WalkMedia(ctx context.Context, opts *WalkOptions, media_fh io.Reader) {
 
 	defer func() {

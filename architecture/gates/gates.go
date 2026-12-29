@@ -1,4 +1,4 @@
-// package gates provides methods for working with boarding gates at SFO.
+// Package gates provides methods for working with boarding gates at SFO.
 package gates
 
 import (
@@ -10,29 +10,30 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/architecture"
 )
 
-// To do: Make these sortable by inception/cessation
+// Gates is a slice of Gate pointers.
 type Gates []*Gate
 
-// type Gate is a struct representing a passenger gate at SFO.
+// Gate represents a passenger gate at SFO.
 type Gate struct {
-	// The Who's On First ID associated with this gate.
+	// WhosOnFirstId is the Who's On First ID associated with this gate.
 	WhosOnFirstId int64 `json:"wof:id"`
-	// The name of this gate.
+	// Name is the name of this gate.
 	Name string `json:"wof:name"`
-	// A Who's On First "existential" (`KnownUnknownFlag`) flag signaling the gate's status
+	// IsCurrent is a Who's On First existential flag signaling the gate's current status.
 	IsCurrent int64 `json:"mz:is_current"`
-	// The (EDTF) inception date for the gallery
+	// Inception is the EDTF inception date for the gate.
 	Inception string `json:"edtf:inception"`
-	// The (EDTF) cessation date for the gallery
+	// Cessation is the EDTF cessation date for the gate.
 	Cessation string `json:"edtf:cessation"`
 }
 
-// String() will return the name of the gate.
+// String returns a formatted summary string for the gate.
 func (g *Gate) String() string {
 	return fmt.Sprintf("%d %s %s-%s (%d)", g.WhosOnFirstId, g.Name, g.Inception, g.Cessation, g.IsCurrent)
 }
 
-// Return the Gate matching 'code' that was active for 'date'. Multiple matches throw an error.
+// FindGateForDate returns the Gate matching code that was active on date.
+// Multiple matches return a MultipleCandidates error.
 func FindGateForDate(ctx context.Context, code string, date string) (*Gate, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -44,7 +45,7 @@ func FindGateForDate(ctx context.Context, code string, date string) (*Gate, erro
 	return FindGateForDateWithLookup(ctx, lookup, code, date)
 }
 
-// Return all the Gates matching 'code' that were active for 'date'.
+// FindAllGatesForDate returns all Gates matching code that were active on date.
 func FindAllGatesForDate(ctx context.Context, code string, date string) ([]*Gate, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -56,7 +57,8 @@ func FindAllGatesForDate(ctx context.Context, code string, date string) ([]*Gate
 	return FindAllGatesForDateWithLookup(ctx, lookup, code, date)
 }
 
-// Return the current Gate matching 'code'. Multiple matches throw an error.
+// FindCurrentGate returns the current Gate matching code.
+// Multiple matches return a MultipleCandidates error.
 func FindCurrentGate(ctx context.Context, code string) (*Gate, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -68,7 +70,8 @@ func FindCurrentGate(ctx context.Context, code string) (*Gate, error) {
 	return FindCurrentGateWithLookup(ctx, lookup, code)
 }
 
-// Return the current Gate matching 'code' with a custom architecture.Lookup instance. Multiple matches throw an error.
+// FindCurrentGateWithLookup returns the current Gate matching code using lookup.
+// Multiple matches return a MultipleCandidates error.
 func FindCurrentGateWithLookup(ctx context.Context, lookup architecture.Lookup, code string) (*Gate, error) {
 
 	current, err := FindGatesCurrentWithLookup(ctx, lookup, code)
@@ -88,7 +91,7 @@ func FindCurrentGateWithLookup(ctx context.Context, lookup architecture.Lookup, 
 
 }
 
-// Returns all Gate instances matching 'code' that are marked as current.
+// FindGatesCurrent returns all Gate instances matching code that are marked as current.
 func FindGatesCurrent(ctx context.Context, code string) ([]*Gate, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -100,7 +103,7 @@ func FindGatesCurrent(ctx context.Context, code string) ([]*Gate, error) {
 	return FindGatesCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all Gate instances matching 'code' that are marked as current with a custom architecture.Lookup instance.
+// FindGatesCurrentWithLookup returns all Gate instances matching code that are marked as current using lookup.
 func FindGatesCurrentWithLookup(ctx context.Context, lookup architecture.Lookup, code string) ([]*Gate, error) {
 
 	rsp, err := lookup.Find(ctx, code)
@@ -126,7 +129,8 @@ func FindGatesCurrentWithLookup(ctx context.Context, lookup architecture.Lookup,
 	return current, nil
 }
 
-// Return the Gate matching 'code' that was active for 'date' using 'lookup'. Multiple matches throw an error.
+// FindGateForDateWithLookup returns the Gate matching code that was active on date using lookup.
+// Multiple matches return a MultipleCandidates error.
 func FindGateForDateWithLookup(ctx context.Context, lookup architecture.Lookup, code string, date string) (*Gate, error) {
 
 	gates, err := FindAllGatesForDateWithLookup(ctx, lookup, code, date)
@@ -146,7 +150,7 @@ func FindGateForDateWithLookup(ctx context.Context, lookup architecture.Lookup, 
 
 }
 
-// Return all the Gates matching 'code' that were active for 'date' using 'lookup'.
+// FindAllGatesForDateWithLookup returns all Gates matching code that were active on date using lookup.
 func FindAllGatesForDateWithLookup(ctx context.Context, lookup architecture.Lookup, code string, date string) ([]*Gate, error) {
 
 	rsp, err := lookup.Find(ctx, code)

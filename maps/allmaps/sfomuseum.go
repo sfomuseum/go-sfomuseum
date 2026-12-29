@@ -10,6 +10,8 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// DeriveSFOMuseumImageId fetches an Allmaps /images/ or /maps/ URL and extracts the
+// numeric SFO Museum image ID from the static.sfomuseum.org tiles URI referenced in its body.
 func DeriveSFOMuseumImageId(allmaps_url string) (int64, error) {
 
 	u, err := url.Parse(allmaps_url)

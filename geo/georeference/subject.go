@@ -42,11 +42,11 @@ type RecompileGeorefencesForSubjectOptions struct {
 	SFOMuseumReader reader.Reader // just settle on WhosOnFirstReader and assume it's a MultiReader... maybe?
 	// DefaultGeometryFeatureId is the Who's On First ID to use for deriving a default geometry when none are defined by georeferences (or geotags.)
 	DefaultGeometryFeatureId int64
-	// SkipList is a dicitionary of pre-determined georeferencing information keyed by the depiction (image) ID in question.
+	// SkipList is a dictionary of pre-determined georeferencing information keyed by the depiction (image) ID in question.
 	SkipList map[int64]*SkipListItem
 }
 
-// RecompileGeorefencesForSubject rebuilds all the revelent "georef:" properties for a subject (object) derived
+// RecompileGeorefencesForSubject rebuilds all the relevant "georef:" properties for a subject (object) derived
 // from its depictions (images).
 func RecompileGeorefencesForSubject(ctx context.Context, opts *RecompileGeorefencesForSubjectOptions, subject_body []byte) (bool, []byte, error) {
 

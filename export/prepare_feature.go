@@ -6,6 +6,8 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/export/properties"
 )
 
+// PrepareFeature normalizes SFO Museum-specific properties on a GeoJSON feature prior to export.
+// It ensures placetype, `sfomuseum:is_sfo`, `sfo:level`, and `wof:depicts` properties are populated.
 func PrepareFeature(ctx context.Context, feature []byte) ([]byte, error) {
 
 	var err error

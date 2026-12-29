@@ -10,7 +10,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-// DerivePhotosFromReader will derive zero or more Instagram photos from the body of 'r' appending
+// DerivePhotosFromReader parses HTML from 'r' and derives zero or more Instagram photos, appending
 // each to 'photos'.
 func DerivePhotosFromReader(ctx context.Context, r io.Reader, photos []*Photo) ([]*Photo, error) {
 

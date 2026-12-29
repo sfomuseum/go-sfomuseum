@@ -13,9 +13,10 @@ import (
 	"github.com/whosonfirst/go-writer/v3"
 )
 
-// Replace (or superseded) a new Who's On First record and write it to 'wr'. The signature for this method is a bit of a mess right now
-// and reflects the specific concerns of the go-sfomuseum-gis/cmd/sfo-export-complex tool where	it was first written. This method shares many
-// of the same concerns as CreateWithFeature and the two methods should, where possible, be reconciled.
+// ReplaceWithSelf replaces (supersedes) an existing Who's On First record with a new copy of itself and writes it to 'wr'.
+// The signature for this method reflects the specific concerns of the go-sfomuseum-gis/cmd/sfo-export-complex tool where it
+// was first written. This method shares many of the same concerns as CreateWithFeature and the two methods should, where
+// possible, be reconciled.
 func ReplaceWithSelf(ctx context.Context, r reader.Reader, wr writer.Writer, old_id int64, new_parent_id int64, date string) (int64, error) {
 
 	tmp_f, err := wof_reader.LoadFeature(ctx, r, old_id)
@@ -27,8 +28,8 @@ func ReplaceWithSelf(ctx context.Context, r reader.Reader, wr writer.Writer, old
 	return ReplaceWithFeature(ctx, r, wr, tmp_f, old_id, new_parent_id, date)
 }
 
-// Replace (or superseded) a new Who's On First record from a geojson.Feature instance and write it to 'wr'. See notes about method signatures
-// in the ReplaceWithSelf method.
+// ReplaceWithFeature replaces (supersedes) an existing Who's On First record using geometry and selected properties from
+// tmp_f and writes both the new and superseded records to 'wr'. See notes about method signatures in ReplaceWithSelf.
 func ReplaceWithFeature(ctx context.Context, r reader.Reader, wr writer.Writer, tmp_f *geojson.Feature, old_id int64, new_parent_id int64, date string) (int64, error) {
 
 	old_f, err := wof_reader.LoadFeature(ctx, r, old_id)

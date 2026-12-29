@@ -6,7 +6,9 @@ import (
 	"github.com/aaronland/go-roster/v2"
 )
 
+// Importer defines the interface for importing Who's On First records by ID.
 type Importer interface {
+	// ImportIDs imports the records identified by the given Who's On First IDs.
 	ImportIDs(context.Context, ...int64) error
 }
 

@@ -10,8 +10,10 @@ import (
 var re_not_alpha = regexp.MustCompile(`[^a-z0-9]`)
 var re_underbars = regexp.MustCompile(`__{1,}`)
 
+// GEOREF_ALT_PREFIX is the prefix applied to alternate geometry labels generated for georeferences.
 const GEOREF_ALT_PREFIX string = "georef_"
 
+// DeriveAltLabelFromReference returns a normalized alternate geometry label prefixed with GEOREF_ALT_PREFIX for 'r'.
 func DeriveAltLabelFromReference(r *Reference) string {
 
 	prop_label := r.Label
@@ -30,6 +32,7 @@ func DeriveAltLabelFromReference(r *Reference) string {
 	return alt_label
 }
 
+// DeriveAltLabel lowercases 'raw' and replaces non-alphanumeric characters and repeated underscores with single underscores.
 func DeriveAltLabel(raw string) string {
 
 	underbar := []byte("_")

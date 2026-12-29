@@ -7,19 +7,27 @@ import (
 	"github.com/sfomuseum/go-sfomuseum/curatorial"
 )
 
+// PublicArtWork represents an SFO Museum public art work record.
 type PublicArtWork struct {
-	WhosOnFirstId int64  `json:"wof:id"`
-	Name          string `json:"wof:name"`
-	SFOMuseumId   int64  `json:"sfomuseum:object_id"`
-	MapId         string `json:"sfomuseum:map_id"`
-	IsCurrent     int64  `json:"mz:is_current"`
+	// WhosOnFirstId is the public art work's Who's On First identifier (`wof:id`).
+	WhosOnFirstId int64 `json:"wof:id"`
+	// Name is the public art work's Who's On First name (`wof:name`).
+	Name string `json:"wof:name"`
+	// SFOMuseumId is the public art work's SFO Museum object identifier (`sfomuseum:object_id`).
+	SFOMuseumId int64 `json:"sfomuseum:object_id"`
+	// MapId is the public art work's map identifier (`sfomuseum:map_id`).
+	MapId string `json:"sfomuseum:map_id"`
+	// IsCurrent is the public art work's Who's On First currency flag (`mz:is_current`).
+	IsCurrent int64 `json:"mz:is_current"`
 }
 
+// String returns a formatted summary of the public art work.
 func (w *PublicArtWork) String() string {
 	return fmt.Sprintf("\"%s\" %d (%d) (%s) Is current: %d", w.Name, w.WhosOnFirstId, w.SFOMuseumId, w.MapId, w.IsCurrent)
 }
 
-// Return the current PublicArtWork matching 'code'. Multiple matches throw an error.
+// FindCurrentPublicArtWork returns the current PublicArtWork matching code.
+// It returns a NotFound error if no current match exists or a MultipleCandidates error if more than one match exists.
 func FindCurrentPublicArtWork(ctx context.Context, code string) (*PublicArtWork, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -31,7 +39,8 @@ func FindCurrentPublicArtWork(ctx context.Context, code string) (*PublicArtWork,
 	return FindCurrentPublicArtWorkWithLookup(ctx, lookup, code)
 }
 
-// Return the current PublicArtWork matching 'code' with a custom curatorial.Lookup instance. Multiple matches throw an error.
+// FindCurrentPublicArtWorkWithLookup returns the current PublicArtWork matching code using a custom curatorial.Lookup instance.
+// It returns a NotFound error if no current match exists or a MultipleCandidates error if more than one match exists.
 func FindCurrentPublicArtWorkWithLookup(ctx context.Context, lookup curatorial.Lookup, code string) (*PublicArtWork, error) {
 
 	current, err := FindPublicArtWorksCurrentWithLookup(ctx, lookup, code)
@@ -51,7 +60,7 @@ func FindCurrentPublicArtWorkWithLookup(ctx context.Context, lookup curatorial.L
 
 }
 
-// Returns all PublicArtWork instances matching 'code' that are marked as current.
+// FindPublicArtWorksCurrent returns all PublicArtWork instances matching code that are marked as current.
 func FindPublicArtWorksCurrent(ctx context.Context, code string) ([]*PublicArtWork, error) {
 
 	lookup, err := NewLookup(ctx, "")
@@ -63,7 +72,7 @@ func FindPublicArtWorksCurrent(ctx context.Context, code string) ([]*PublicArtWo
 	return FindPublicArtWorksCurrentWithLookup(ctx, lookup, code)
 }
 
-// Returns all PublicArtWork instances matching 'code' that are marked as current with a custom curatorial.Lookup instance.
+// FindPublicArtWorksCurrentWithLookup returns all PublicArtWork instances matching code that are marked as current using a custom curatorial.Lookup instance.
 func FindPublicArtWorksCurrentWithLookup(ctx context.Context, lookup curatorial.Lookup, code string) ([]*PublicArtWork, error) {
 
 	rsp, err := lookup.Find(ctx, code)

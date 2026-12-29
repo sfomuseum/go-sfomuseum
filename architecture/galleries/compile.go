@@ -13,9 +13,9 @@ import (
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
-// CompileGalleriesData will generate a list of `Gallery` struct to be used as the source data for an `SFOMuseumLookup` instance.
-// The list of gate are compiled by iterating over one or more source. `iterator_uri` is a valid `whosonfirst/go-whosonfirst-iterate` URI
-// and `iterator_sources` are one more (iterator) URIs to process.
+// CompileGalleriesData generates a list of Gallery structs to be used as the source data for a GalleriesLookup instance.
+// The list of galleries is compiled by iterating over one or more sources. iterator_uri is a valid
+// github.com/whosonfirst/go-whosonfirst/v5/iterate URI and iterator_sources are one or more source URIs to process.
 func CompileGalleriesData(ctx context.Context, iterator_uri string, iterator_sources ...string) ([]*Gallery, error) {
 
 	lookup := make([]*Gallery, 0)

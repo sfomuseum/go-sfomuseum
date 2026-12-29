@@ -1,4 +1,4 @@
-// package secret provides methods for generating secrets associated with SFO Museum Instagram photos.
+// Package secret provides methods for generating secrets associated with SFO Museum Instagram photos.
 package secret
 
 import (

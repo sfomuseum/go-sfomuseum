@@ -13,19 +13,27 @@ import (
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
+// DeriveGeoreferenceCoordsOptions configures options for DeriveGeoreferenceCoords.
 type DeriveGeoreferenceCoordsOptions struct {
+	// WhosOnFirstReader is a whosonfirst/go-reader/v2.Reader instance used to load Who's On First records.
 	WhosOnFirstReader reader.Reader
 }
 
+// DeriveGeometryForDepictionOptions configures options for DeriveGeometryForDepiction.
 type DeriveGeometryForDepictionOptions struct {
+	// WhosOnFirstReader is a whosonfirst/go-reader/v2.Reader instance used to load Who's On First records.
 	WhosOnFirstReader reader.Reader
 }
 
+// DeriveGeometryForSubjectOptions configures options for DeriveGeometryForSubject.
 type DeriveGeometryForSubjectOptions struct {
+	// WhosOnFirstReader is a whosonfirst/go-reader/v2.Reader instance used to load Who's On First records.
 	WhosOnFirstReader reader.Reader
-	DepictionReader   reader.Reader
+	// DepictionReader is a whosonfirst/go-reader/v2.Reader instance used to load depiction records.
+	DepictionReader reader.Reader
 }
 
+// DeriveGeoreferenceCoords extracts unique Who's On First IDs from `properties.georef:depictions` in 'body' and returns their derived MultiPoint coordinates.
 func DeriveGeoreferenceCoords(ctx context.Context, opts *DeriveGeoreferenceCoordsOptions, body []byte) (orb.MultiPoint, error) {
 
 	// Note: Defining this as *orb.MultiPoint makes all the slice.Contains stuff below sad.
@@ -60,6 +68,7 @@ func DeriveGeoreferenceCoords(ctx context.Context, opts *DeriveGeoreferenceCoord
 	return coords, nil
 }
 
+// DeriveGeometryForDepiction returns a Point, MultiPoint, or nil GeoJSON geometry derived from a depiction's georeference and geotag camera coordinates.
 func DeriveGeometryForDepiction(ctx context.Context, opts *DeriveGeometryForDepictionOptions, body []byte) (*geojson.Geometry, error) {
 
 	georef_opts := &DeriveGeoreferenceCoordsOptions{
@@ -101,6 +110,7 @@ func DeriveGeometryForDepiction(ctx context.Context, opts *DeriveGeometryForDepi
 	}
 }
 
+// DeriveGeometryForSubject returns a Point, MultiPoint, or nil GeoJSON geometry derived from a subject's georeference coordinates and its geotagged depictions' camera coordinates.
 func DeriveGeometryForSubject(ctx context.Context, opts *DeriveGeometryForSubjectOptions, body []byte) (*geojson.Geometry, error) {
 
 	georef_opts := &DeriveGeoreferenceCoordsOptions{
