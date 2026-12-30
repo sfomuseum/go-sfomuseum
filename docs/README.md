@@ -4,12 +4,14 @@
 
 [Relationships](RELATIONSHIPS.md) explains how parent IDs, hierarchies and supersession describe places and their histories, including how one event can span several architectural phases.
 
-The [graph package](../graph) indexes the relationships declared by each source document. [Validating architecture data](architecture/VALIDATING.md) explains how the museum interprets those relationships and which corrections it can make.
+The [Who's On First graph package](https://github.com/whosonfirst/go-whosonfirst/tree/main/graph) indexes the relationships declared by each source document. [Validating architecture data](architecture/VALIDATING.md) explains how the museum interprets those relationships and which corrections it can make.
+
+Until the graph packages are available in the pinned dependency, use a Go workspace containing both this module and the `go-whosonfirst` checkout with `graph` and `graph/app`. For a checkout in `work/go-whosonfirst`, run `go work init . ./work/go-whosonfirst` if you don't already have a `go.work` file.
 
 ### Browsing relationships
 
 ```sh
-go run -mod=vendor ./cmd/sfom-arch-graph \
+go run ./cmd/sfom-arch-graph \
     work/sfomuseum-data-architecture work/sfomuseum-data-exhibition
 ```
 
@@ -17,12 +19,14 @@ The viewer opens an index of current airports, terminals and buildings. Enter a 
 
 **Show children** uses direct `wof:parent_id` declarations, not every hierarchy mention. Up to ten children appear as nodes. For larger groups the viewer lists all children as links instead of expanding the graph. Copies with matching indexed declarations and museum placetype share one node, using the first copy for raw data. Conflicting copies are listed on the index and can be inspected by ID; the viewer does not choose one copy's parent or raw file.
 
+For Who's On First Parquet files, use `-iterator-uri parquet://` followed by the file path. The viewer looks up the selected ID in its source Parquet file and converts the principal row to GeoJSON for the map, sidebar and raw link. It does not require a separate GeoJSON checkout.
+
 ### Embedding the viewer
 
-The [graph/app package](../graph/app) provides an `http.Handler`. It loads records and owns the Graphviz renderer, but does not start a server or open a browser. For example, in a function that owns the lifetime of an HTTP server:
+The [graph/app package](https://github.com/whosonfirst/go-whosonfirst/tree/main/graph/app) provides an `http.Handler`. It loads records and owns the Graphviz renderer, but does not start a server or open a browser. For example, in a function that owns the lifetime of an HTTP server:
 
 ```go
-// Import graph_app "github.com/sfomuseum/go-sfomuseum/v2/graph/app".
+// Import graph_app "github.com/whosonfirst/go-whosonfirst/v5/graph/app".
 viewer, err := graph_app.NewApp(ctx, graph_app.Options{
     Sources: []string{"work/sfomuseum-data-architecture"},
 })

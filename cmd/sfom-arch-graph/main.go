@@ -8,7 +8,7 @@
 //
 // Example:
 //
-//	go run -mod=vendor cmd/sfom-arch-graph/main.go \
+//	go run cmd/sfom-arch-graph/main.go \
 //	    work/sfomuseum-data-architecture \
 //	    work/sfomuseum-data-exhibition \
 //	    work/sfomuseum-data-publicart \
@@ -27,8 +27,8 @@ import (
 
 	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 
-	graph_app "github.com/sfomuseum/go-sfomuseum/v2/graph/app"
 	show "github.com/sfomuseum/go-www-show/v2"
+	graph_app "github.com/whosonfirst/go-whosonfirst/v5/graph/app"
 )
 
 func main() {

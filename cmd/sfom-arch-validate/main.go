@@ -20,10 +20,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sfomuseum/go-sfomuseum/v2/graph"
 	"github.com/sfomuseum/go-sfomuseum/v2/placetypes"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
+	"github.com/whosonfirst/go-whosonfirst/v5/graph"
 	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
 	wof_placetypes "github.com/whosonfirst/go-whosonfirst/v5/placetypes"
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"

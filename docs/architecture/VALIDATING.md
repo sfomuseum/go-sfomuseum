@@ -7,13 +7,13 @@ Because repositories depend on one another (for example, `publicart` and `exhibi
 ## Usage
 
 ```sh
-go run -mod=vendor cmd/sfom-arch-validate/main.go [options] repo-path [repo-path...]
+go run cmd/sfom-arch-validate/main.go [options] repo-path [repo-path...]
 ```
 
 Example including the local selection of core Who's On First records:
 
 ```sh
-go run -mod=vendor cmd/sfom-arch-validate/main.go \
+go run cmd/sfom-arch-validate/main.go \
     work/sfomuseum-data-architecture \
     work/sfomuseum-data-exhibition \
     work/sfomuseum-data-publicart \
@@ -50,7 +50,7 @@ go run -mod=vendor cmd/sfom-arch-validate/main.go \
 Preview first, using the same repositories for review and application:
 
 ```sh
-go run -mod=vendor ./cmd/sfom-arch-validate -fix -check is_current_inconsistent \
+go run ./cmd/sfom-arch-validate -fix -check is_current_inconsistent \
     work/sfomuseum-data-architecture work/sfomuseum-data-exhibition
 ```
 
@@ -67,7 +67,7 @@ Use a clean checkout with no concurrent writers. The command checks the contents
 
 ## What the graph knows
 
-The [graph package](../../graph) keeps every principal document, including its source, iterator path and declared repository. `Records(id)` can return zero, one or several documents. `Children(id)` follows explicit direct parents; `Members(id)` finds documents that mention the ID in any hierarchy, once per document, excluding self-references. A feature with multiple locations may appear in `Members` without being a direct child. `wof:belongsto` remains a separate declaration.
+The [graph package](https://github.com/whosonfirst/go-whosonfirst/tree/main/graph) keeps every principal document, including its source, iterator path and declared repository. `Records(id)` can return zero, one or several documents. `Children(id)` follows explicit direct parents; `Members(id)` finds documents that mention the ID in any hierarchy, once per document, excluding self-references. A feature with multiple locations may appear in `Members` without being a direct child. `wof:belongsto` remains a separate declaration.
 
 Use `graph.New` and `Add` for individual feature bodies, or `graph.Load` for iterator sources. The validator uses the load callback to read museum placetypes and institutional identifiers before the raw bytes are discarded. The graph itself does not decide which source is authoritative, which placetypes can be parents or which properties may be edited.
 
@@ -192,7 +192,7 @@ One head and one tail do not prove connectedness: a separate cycle has neither. 
 - Findings are sorted deterministically by `check`, `repo`, `id`, and `message` so diffs between runs are easy to inspect.
 - To export a spreadsheet of one specific check:
   ```sh
-  go run -mod=vendor cmd/sfom-arch-validate/main.go \
+  go run cmd/sfom-arch-validate/main.go \
       -format csv \
       -check supersedes_asymmetric \
       work/sfomuseum-data-architecture \
