@@ -157,8 +157,8 @@ lambda-wof-import:
 # Placetypes
 
 placetypes-spec:
-	cp placetypes/placetypes.json dist/placetypes.json.last
-	go run cmd/sfom-placetypes-compile-spec/main.go > dist/placetypes.json.tmp
+	go run cmd/sfom-placetypes-compile-spec/main.go > placetypes/placetypes.json.new
+	mv placetypes/placetypes.json.new placetypes/placetypes.json
 	cp dist/placetypes.json.tmp dist/placetypes.json
 	go run -mod=vendor cmd/sfom-placetypes-render-spec/main.go -cluster source -path docs/placetypes/placetypes.png
 	cp docs/placetypes/placetypes.png dist/placetypes.png
