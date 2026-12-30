@@ -160,7 +160,8 @@ placetypes-spec:
 	cp placetypes/placetypes.json dist/placetypes.json.last
 	go run cmd/sfom-placetypes-compile-spec/main.go > dist/placetypes.json.tmp
 	cp dist/placetypes.json.tmp dist/placetypes.json
-	go run -mod=vendor cmd/sfom-placetypes-render-spec/main.go -cluster source -path docs/placetypes/placetype.png
+	go run -mod=vendor cmd/sfom-placetypes-render-spec/main.go -cluster source -path docs/placetypes/placetypes.png
+	cp docs/placetypes/placetypes.png dist/placetypes.png
 
 # Instagram
 

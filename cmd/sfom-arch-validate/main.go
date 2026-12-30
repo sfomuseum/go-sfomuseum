@@ -75,9 +75,16 @@ type record struct {
 	Cessation string
 	// Deprecated is properties.edtf:deprecated (non-empty when deprecated).
 	Deprecated string
+	// Controlled is properties.wof:controlled (properties that automated tools
+	// should not overwrite, for example "wof:hierarchy").
+	Controlled []string
 	// LogicalKey identifies the single SFO Museum entity shared across phase-shift
 	// splits, if any (for example "exhibition:1234" or "publicart:5678").
 	LogicalKey string
+}
+
+func (r *record) isControlled(prop string) bool {
+	return slices.Contains(r.Controlled, prop)
 }
 
 // finding describes a single problem or warning reported by a check.
@@ -86,6 +93,8 @@ type finding struct {
 	Check string `json:"check"`
 	// Severity is "error" or "warning". Only errors cause a non-zero exit code.
 	Severity string `json:"severity"`
+	// Controlled is true when the affected property is listed in wof:controlled.
+	Controlled bool `json:"controlled,omitempty"`
 	// ID is the Who's On First ID of the record that triggered the finding.
 	ID int64 `json:"id"`
 	// Repo is the repository name (wof:repo) containing the record.
@@ -387,6 +396,7 @@ func parseRecord(path string, body []byte) (*record, error) {
 	hierarchies := properties.Hierarchies(body)
 	supersedes := int64Slice(body, "properties.wof:supersedes")
 	superseded_by := int64Slice(body, "properties.wof:superseded_by")
+	controlled := stringSlice(body, "properties.wof:controlled")
 
 	logical_key := deriveLogicalKey(sfom_pt, body)
 
@@ -405,6 +415,7 @@ func parseRecord(path string, body []byte) (*record, error) {
 		Inception:     inception,
 		Cessation:     cessation,
 		Deprecated:    deprecated,
+		Controlled:    controlled,
 		LogicalKey:    logical_key,
 	}
 
@@ -443,6 +454,20 @@ func int64Slice(body []byte, path string) []int64 {
 
 	for _, item := range rsp.Array() {
 		out = append(out, item.Int())
+	}
+
+	return out
+}
+
+// stringSlice reads a JSON array of strings at path. If the property is absent
+// or empty it returns an empty slice.
+func stringSlice(body []byte, path string) []string {
+
+	out := make([]string, 0)
+	rsp := gjson.GetBytes(body, path)
+
+	for _, item := range rsp.Array() {
+		out = append(out, item.String())
 	}
 
 	return out
@@ -526,12 +551,16 @@ func checkParentAndHierarchy(r *record, records map[int64]*record) []finding {
 		}
 
 		if !found_parent {
-			findings = append(findings, newFinding(
-				"hierarchy_parent_mismatch",
-				"error",
-				r,
-				fmt.Sprintf("wof:parent_id %d does not appear in wof:hierarchy", r.ParentID),
-			))
+			msg := fmt.Sprintf("wof:parent_id %d does not appear in wof:hierarchy", r.ParentID)
+			is_controlled := r.isControlled("wof:hierarchy")
+
+			if is_controlled {
+				msg = fmt.Sprintf("%s (wof:hierarchy is in wof:controlled)", msg)
+			}
+
+			f := newFinding("hierarchy_parent_mismatch", "error", r, msg)
+			f.Controlled = is_controlled
+			findings = append(findings, f)
 		}
 	}
 
@@ -564,27 +593,35 @@ func checkParentAndHierarchy(r *record, records map[int64]*record) []finding {
 
 	sort.Strings(parent_keys)
 
+	is_controlled := r.isControlled("wof:hierarchy")
+
 	for _, k := range parent_keys {
 		expected := parent_h[k]
 		actual, exists := child_h[k]
 
 		if !exists {
-			findings = append(findings, newFinding(
-				"hierarchy_stale",
-				"error",
-				r,
-				fmt.Sprintf("wof:hierarchy is missing key %q (parent %d has %d)", k, parent.ID, expected),
-			))
+			msg := fmt.Sprintf("wof:hierarchy is missing key %q (parent %d has %d)", k, parent.ID, expected)
+
+			if is_controlled {
+				msg = fmt.Sprintf("%s (wof:hierarchy is in wof:controlled)", msg)
+			}
+
+			f := newFinding("hierarchy_stale", "error", r, msg)
+			f.Controlled = is_controlled
+			findings = append(findings, f)
 			continue
 		}
 
 		if actual != expected {
-			findings = append(findings, newFinding(
-				"hierarchy_stale",
-				"error",
-				r,
-				fmt.Sprintf("wof:hierarchy[%q] is %d, but parent %d has %d", k, actual, parent.ID, expected),
-			))
+			msg := fmt.Sprintf("wof:hierarchy[%q] is %d, but parent %d has %d", k, actual, parent.ID, expected)
+
+			if is_controlled {
+				msg = fmt.Sprintf("%s (wof:hierarchy is in wof:controlled)", msg)
+			}
+
+			f := newFinding("hierarchy_stale", "error", r, msg)
+			f.Controlled = is_controlled
+			findings = append(findings, f)
 		}
 	}
 
@@ -892,6 +929,7 @@ func printCSVReport(findings []finding) error {
 	header := []string{
 		"check",
 		"severity",
+		"controlled",
 		"id",
 		"repo",
 		"placetype",
@@ -908,6 +946,7 @@ func printCSVReport(findings []finding) error {
 		row := []string{
 			f.Check,
 			f.Severity,
+			strconv.FormatBool(f.Controlled),
 			strconv.FormatInt(f.ID, 10),
 			f.Repo,
 			f.Placetype,
@@ -938,8 +977,15 @@ func printTextReport(findings []finding, record_count int) {
 
 	for _, f := range findings {
 		counts[f.Check]++
-		fmt.Printf("[%s] %s repo=%s id=%d placetype=%s: %s\n",
+
+		tag := ""
+		if f.Controlled {
+			tag = " [CONTROLLED]"
+		}
+
+		fmt.Printf("[%s]%s %s repo=%s id=%d placetype=%s: %s\n",
 			strings.ToUpper(f.Severity),
+			tag,
 			f.Check,
 			f.Repo,
 			f.ID,
@@ -1177,8 +1223,9 @@ func planFixes(records map[int64]*record, findings []finding) []*plannedFix {
 		}
 
 		// Do not rewrite hierarchies when we are not sure whether
-		// wof:parent_id or wof:hierarchy is the source of truth.
-		if parent_mismatch_ids[id] || missing_parent_ids[id] {
+		// wof:parent_id or wof:hierarchy is the source of truth, or when
+		// wof:hierarchy is explicitly listed in wof:controlled.
+		if parent_mismatch_ids[id] || missing_parent_ids[id] || r.isControlled("wof:hierarchy") {
 			continue
 		}
 

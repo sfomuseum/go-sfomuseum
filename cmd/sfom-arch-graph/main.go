@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"encoding/json/jsontext"
 	"flag"
 	"fmt"
 	"html/template"
@@ -27,9 +28,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "github.com/whosonfirst/go-whosonfirst/v5/iterate/git"
@@ -65,11 +68,16 @@ type record struct {
 //go:embed templates/*.html
 var templates_fs embed.FS
 
+//go:embed static
+var static_fs embed.FS
+
 type graphApp struct {
 	records   map[int64]*record
 	children  map[int64][]int64
 	templates *template.Template
 	start_id  int64
+	gv        *graphviz.Graphviz
+	gv_mu     sync.Mutex
 }
 
 type indexTemplateVars struct {
@@ -86,6 +94,7 @@ type recordTemplateVars struct {
 	ChildrenToggle  string
 	ChildrenLabel   string
 	SVG             template.HTML
+	RawGeoJSON      string
 }
 
 func main() {
@@ -134,17 +143,27 @@ func main() {
 		log.Fatalf("Failed to parse HTML templates, %v", err)
 	}
 
+	gv, err := graphviz.New(ctx)
+
+	if err != nil {
+		log.Fatalf("Failed to initialize graphviz, %v", err)
+	}
+
+	defer gv.Close()
+
 	app := &graphApp{
 		records:   records,
 		children:  children,
 		templates: templates,
 		start_id:  start_id,
+		gv:        gv,
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", app.handleIndex)
 	mux.HandleFunc("/id/", app.handleRecord)
 	mux.HandleFunc("/raw/", app.handleRaw)
+	mux.Handle("/static/", http.FileServer(http.FS(static_fs)))
 
 	browser, err := show.NewBrowser(ctx, browser_uri)
 
@@ -385,14 +404,6 @@ func (app *graphApp) handleRecord(w http.ResponseWriter, r *http.Request) {
 	dot := app.buildDOT(id, depth, include_children)
 
 	ctx := r.Context()
-	gv, err := graphviz.New(ctx)
-
-	if err != nil {
-		http.Error(w, fmt.Sprintf("failed to initialize graphviz: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	defer gv.Close()
 
 	graph, err := graphviz.ParseBytes(dot)
 
@@ -401,8 +412,13 @@ func (app *graphApp) handleRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	defer graph.Close()
+
 	var svg_buf bytes.Buffer
-	err = gv.Render(ctx, graph, graphviz.SVG, &svg_buf)
+
+	app.gv_mu.Lock()
+	err = app.gv.Render(ctx, graph, graphviz.SVG, &svg_buf)
+	app.gv_mu.Unlock()
 
 	if err != nil {
 		http.Error(w, fmt.Sprintf("failed to render SVG: %v", err), http.StatusInternalServerError)
@@ -424,6 +440,25 @@ func (app *graphApp) handleRecord(w http.ResponseWriter, r *http.Request) {
 		children_label = "Hide children"
 	}
 
+	raw_geojson := ""
+
+	if rec != nil && rec.FilePath != "" {
+		body, read_err := os.ReadFile(rec.FilePath)
+
+		if read_err == nil {
+			val := jsontext.Value(body)
+			indent_err := val.Indent(jsontext.WithIndent("  "))
+
+			if indent_err == nil {
+				raw_geojson = string(val)
+			} else {
+				raw_geojson = string(body)
+			}
+		} else {
+			log.Printf("Failed to read raw GeoJSON for %d (%s): %v", id, rec.FilePath, read_err)
+		}
+	}
+
 	vars := recordTemplateVars{
 		ID:              id,
 		Title:           title,
@@ -434,6 +469,7 @@ func (app *graphApp) handleRecord(w http.ResponseWriter, r *http.Request) {
 		ChildrenToggle:  children_toggle,
 		ChildrenLabel:   children_label,
 		SVG:             template.HTML(svg_buf.String()),
+		RawGeoJSON:      raw_geojson,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -533,6 +569,38 @@ func (app *graphApp) buildDOT(center_id int64, depth int, include_children bool)
 		}
 	}
 
+	// Walk wof:parent_id upward for every visible node so parallel lineages
+	// (such as superseded terminals and concourses) always connect all the way
+	// up to the airport/campus root. The edge pass below automatically draws
+	// parent and supersession edges between all visible nodes.
+	parent_queue := make([]int64, 0, len(visible))
+
+	for id := range visible {
+		parent_queue = append(parent_queue, id)
+	}
+
+	for len(parent_queue) > 0 {
+		id := parent_queue[0]
+		parent_queue = parent_queue[1:]
+
+		rec, ok := app.records[id]
+
+		if !ok || rec.ParentID <= 0 {
+			continue
+		}
+
+		if rec.SFOMPlacetype == "airport" || rec.WOFPlacetype == "campus" {
+			continue
+		}
+
+		if visible[rec.ParentID] {
+			continue
+		}
+
+		visible[rec.ParentID] = true
+		parent_queue = append(parent_queue, rec.ParentID)
+	}
+
 	ids := make([]int64, 0, len(visible))
 
 	for id := range visible {
@@ -550,30 +618,175 @@ func (app *graphApp) buildDOT(center_id int64, depth int, include_children bool)
 	fmt.Fprintln(&buf, "  node [shape=box, style=\"rounded,filled\", fontname=\"Helvetica\", fontsize=10, penwidth=1.6];")
 	fmt.Fprintln(&buf, "  edge [arrowsize=0.65];")
 
+	// Helper returning the placetype key used to group nodes onto the same rank.
+	placetypeKey := func(id int64) string {
+		rec, ok := app.records[id]
+		if !ok {
+			return ""
+		}
+		if rec.SFOMPlacetype != "" {
+			return rec.SFOMPlacetype
+		}
+		return rec.WOFPlacetype
+	}
+
+	// Build each rank=same placetype group ordered oldest -> newest along
+	// superseded_by chains (falling back to inception date, then ID) so that
+	// superseded_by arrows read left-to-right.
+	by_placetype := make(map[string][]int64)
+
 	for _, id := range ids {
+		pt_key := placetypeKey(id)
+
+		if pt_key == "" {
+			continue
+		}
+
+		by_placetype[pt_key] = append(by_placetype[pt_key], id)
+	}
+
+	pt_keys := make([]string, 0, len(by_placetype))
+
+	for k := range by_placetype {
+		pt_keys = append(pt_keys, k)
+	}
+
+	sort.Strings(pt_keys)
+
+	order_index := make(map[int64]int)
+
+	for _, k := range pt_keys {
+		group := by_placetype[k]
+
+		if len(group) < 2 {
+			continue
+		}
+
+		in_group := make(map[int64]bool, len(group))
+		for _, id := range group {
+			in_group[id] = true
+		}
+
+		// Topological sort along same-group superseded_by edges (with Kahn's
+		// algorithm, picking the earliest inception / smallest ID first).
+		indegree := make(map[int64]int, len(group))
+		adj := make(map[int64][]int64, len(group))
+
+		for _, id := range group {
+			indegree[id] = 0
+		}
+
+		for _, id := range group {
+			rec := app.records[id]
+			for _, next_id := range rec.SupersededBy {
+				if in_group[next_id] && next_id != id {
+					adj[id] = append(adj[id], next_id)
+					indegree[next_id]++
+				}
+			}
+		}
+
+		lessNode := func(a, b int64) bool {
+			ra := app.records[a]
+			rb := app.records[b]
+			if ra.Inception != rb.Inception {
+				return ra.Inception < rb.Inception
+			}
+			return a < b
+		}
+
+		ordered := make([]int64, 0, len(group))
+		ready := make([]int64, 0, len(group))
+
+		for _, id := range group {
+			if indegree[id] == 0 {
+				ready = append(ready, id)
+			}
+		}
+
+		for len(ready) > 0 {
+			sort.Slice(ready, func(i, j int) bool {
+				return lessNode(ready[i], ready[j])
+			})
+			cur := ready[0]
+			ready = ready[1:]
+			ordered = append(ordered, cur)
+
+			for _, next_id := range adj[cur] {
+				indegree[next_id]--
+				if indegree[next_id] == 0 {
+					ready = append(ready, next_id)
+				}
+			}
+		}
+
+		// Append any remaining nodes (in case of a cycle) deterministically.
+		if len(ordered) < len(group) {
+			seen := make(map[int64]bool, len(ordered))
+			for _, id := range ordered {
+				seen[id] = true
+			}
+			rest := make([]int64, 0)
+			for _, id := range group {
+				if !seen[id] {
+					rest = append(rest, id)
+				}
+			}
+			sort.Slice(rest, func(i, j int) bool {
+				return lessNode(rest[i], rest[j])
+			})
+			ordered = append(ordered, rest...)
+		}
+
+		by_placetype[k] = ordered
+		for idx, id := range ordered {
+			order_index[id] = idx
+		}
+	}
+
+	// Emit nodes ordered by rank group position first so Graphviz's initial
+	// left-to-right placement matches supersession chronology.
+	node_order := slices.Clone(ids)
+	sort.Slice(node_order, func(i, j int) bool {
+		ki := placetypeKey(node_order[i])
+		kj := placetypeKey(node_order[j])
+		if ki == kj {
+			oi, oki := order_index[node_order[i]]
+			oj, okj := order_index[node_order[j]]
+			if oki && okj && oi != oj {
+				return oi < oj
+			}
+		}
+		return node_order[i] < node_order[j]
+	})
+
+	for _, id := range node_order {
 		rec, ok := app.records[id]
 		is_center := id == center_id
 
 		if !ok {
-			label := fmt.Sprintf("%d\\n(missing / external)", id)
-			fmt.Fprintf(&buf, "  %q [label=%q, color=\"#dc2626\", fillcolor=\"#fef2f2\", style=\"rounded,dashed,filled\", URL=\"/id/%d\"];\n", nodeID(id), label, id)
+			label := fmt.Sprintf("%d\n(missing / external)", id)
+			fmt.Fprintf(&buf, "  %q [label=%q, color=\"#b45309\", fillcolor=\"#fffbeb\", style=\"rounded,dotted,filled\", URL=\"/id/%d\"];\n", nodeID(id), label, id)
 			continue
 		}
 
-		pt := rec.SFOMPlacetype
+		pt := rec.WOFPlacetype
 
-		if pt == "" {
-			pt = rec.WOFPlacetype
+		if rec.SFOMPlacetype != "" && rec.WOFPlacetype != "" && rec.SFOMPlacetype != rec.WOFPlacetype {
+			pt = fmt.Sprintf("%s (%s)", rec.SFOMPlacetype, rec.WOFPlacetype)
+		} else if rec.SFOMPlacetype != "" {
+			pt = rec.SFOMPlacetype
 		}
 
 		dates := fmt.Sprintf("%s – %s", rec.Inception, rec.Cessation)
-		label := fmt.Sprintf("%d\\n%s\\n%s\\n%s", rec.ID, escapeLabel(rec.Name), pt, dates)
+		label := fmt.Sprintf("%d\n%s\n%s\n%s", rec.ID, rec.Name, pt, dates)
 
 		color := "#1d4ed8"
 		fill := "#ffffff"
 		style := "rounded,filled"
 
 		if rec.Deprecated != "" {
+			label = fmt.Sprintf("%s\ndeprecated: %s", label, rec.Deprecated)
 			color = "#dc2626"
 			fill = "#fef2f2"
 			style = "rounded,dashed,filled"
@@ -597,7 +810,7 @@ func (app *graphApp) buildDOT(center_id int64, depth int, include_children bool)
 			nodeID(id), label, color, fill, style, penwidth, id)
 	}
 
-	for _, id := range ids {
+	for _, id := range node_order {
 		rec, ok := app.records[id]
 
 		if !ok {
@@ -608,8 +821,16 @@ func (app *graphApp) buildDOT(center_id int64, depth int, include_children bool)
 			fmt.Fprintf(&buf, "  %q -> %q [color=\"#111827\", penwidth=1.4];\n", nodeID(id), nodeID(rec.ParentID))
 		}
 
+		pt_key := placetypeKey(id)
+
 		for _, next_id := range rec.SupersededBy {
-			if visible[next_id] {
+			if !visible[next_id] {
+				continue
+			}
+
+			if pt_key != "" && pt_key == placetypeKey(next_id) {
+				fmt.Fprintf(&buf, "  %q -> %q [color=\"#2563eb\", penwidth=1.2, weight=10];\n", nodeID(id), nodeID(next_id))
+			} else {
 				fmt.Fprintf(&buf, "  %q -> %q [color=\"#2563eb\", penwidth=1.2, constraint=false];\n", nodeID(id), nodeID(next_id))
 			}
 		}
@@ -621,6 +842,23 @@ func (app *graphApp) buildDOT(center_id int64, depth int, include_children bool)
 		}
 	}
 
+	// Emit rank=same groups in the topologically sorted left-to-right order.
+	for _, k := range pt_keys {
+		group := by_placetype[k]
+
+		if len(group) < 2 {
+			continue
+		}
+
+		fmt.Fprint(&buf, "  { rank=same;")
+
+		for _, id := range group {
+			fmt.Fprintf(&buf, " %q;", nodeID(id))
+		}
+
+		fmt.Fprintln(&buf, " }")
+	}
+
 	fmt.Fprintln(&buf, "}")
 
 	return buf.Bytes()
@@ -628,12 +866,6 @@ func (app *graphApp) buildDOT(center_id int64, depth int, include_children bool)
 
 func nodeID(id int64) string {
 	return fmt.Sprintf("n%d", id)
-}
-
-func escapeLabel(s string) string {
-	s = strings.ReplaceAll(s, "\\", "\\\\")
-	s = strings.ReplaceAll(s, "\"", "\\\"")
-	return s
 }
 
 func maxInt(a int, b int) int {
