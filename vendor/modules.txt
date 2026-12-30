@@ -162,6 +162,7 @@ github.com/aaronland/go-http/v4/sanitize
 ## explicit; go 1.27.4
 github.com/aaronland/go-http/v5/sanitize
 github.com/aaronland/go-http/v5/server
+github.com/aaronland/go-http/v5/slog
 # github.com/aaronland/go-json-query v0.3.1
 ## explicit; go 1.27.4
 github.com/aaronland/go-json-query

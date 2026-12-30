@@ -1,0 +1,49 @@
+# Documentation
+
+## Who's On First
+
+[Relationships](RELATIONSHIPS.md) explains how parent IDs, hierarchies and supersession describe places and their histories, including how one event can span several architectural phases.
+
+The [graph package](../graph) indexes the relationships declared by each source document. [Validating architecture data](architecture/VALIDATING.md) explains how the museum interprets those relationships and which corrections it can make.
+
+### Browsing relationships
+
+```sh
+go run -mod=vendor ./cmd/sfom-arch-graph \
+    work/sfomuseum-data-architecture work/sfomuseum-data-exhibition
+```
+
+The viewer opens an index of current airports, terminals and buildings. Enter a Who's On First ID on any page or click a graph node to center the view. `-id` optionally opens a particular record at startup. **Reload graph** rereads the same sources with the original iterator and returns to the current view, preserving the hop count and child visibility. If loading fails the previous relationship index remains in use. The raw GeoJSON and map read local files directly, so edits can appear there before a reload.
+
+**Show children** uses direct `wof:parent_id` declarations, not every hierarchy mention. Up to ten children appear as nodes. For larger groups the viewer lists all children as links instead of expanding the graph. Copies with matching indexed declarations and museum placetype share one node, using the first copy for raw data. Conflicting copies are listed on the index and can be inspected by ID; the viewer does not choose one copy's parent or raw file.
+
+### Embedding the viewer
+
+The [graph/app package](../graph/app) provides an `http.Handler`. It loads records and owns the Graphviz renderer, but does not start a server or open a browser. For example, in a function that owns the lifetime of an HTTP server:
+
+```go
+// Import graph_app "github.com/sfomuseum/go-sfomuseum/v2/graph/app".
+viewer, err := graph_app.NewApp(ctx, graph_app.Options{
+    Sources: []string{"work/sfomuseum-data-architecture"},
+})
+if err != nil {
+    return fmt.Errorf("Failed to create viewer, %w", err)
+}
+defer viewer.Close()
+
+mux := http.NewServeMux()
+mux.Handle("/graph/", http.StripPrefix("/graph", viewer))
+return http.ListenAndServe("localhost:8080", mux)
+```
+
+Open `/graph/` to browse. Navigation, reloads, SVG links and static assets stay under that prefix. Close the viewer only after the server has finished handling requests, not when a route registration helper returns.
+
+By default the viewer uses `repo://`, labels records with `wof:placetype` and indexes records without a resolvable direct parent. Set `PlacetypeProperty` to prefer a different property in labels and groups. `IsRoot` replaces the index selection rule; `StopAtParent` stops the extra walk up the parent chain after depth-limited traversal. These callbacks receive read-only records and may run concurrently. The museum command supplies both rules. `MaxChildNodes` changes the ten-child cutoff, and `StartID` selects an optional initial record.
+
+## Lookups
+
+| Document | Contents |
+| --- | --- |
+| [Concepts](lookups/CONCEPTS.md) | Records, aliases, ambiguous codes and the difference between finding candidates and choosing one. |
+| [How it works](lookups/HOWITWORKS.md) | Follow a gate lookup from registration to a query and an append. |
+| [Architecture](lookups/ARCHITECTURE.md) | Provider reference, shared index, initialization, concurrency, testing and [future work](lookups/ARCHITECTURE.md#future-work). |

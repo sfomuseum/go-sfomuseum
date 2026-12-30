@@ -1,6 +1,6 @@
 # Validating Architecture, Public Art, Exhibition, and Wayfinding Data
 
-`cmd/sfom-arch-validate` is a read-only command-line tool that checks parent, hierarchy, placetype, temporal, and supersession relationships across one or more SFO Museum Who's On First data repositories.
+`cmd/sfom-arch-validate` checks parent, hierarchy, placetype, current status and supersession relationships across one or more SFO Museum Who's On First repositories. It is **read-only by default**. The only automatic correction is changing `mz:is_current` from `1` to `0` under the conditions below.
 
 Because repositories depend on one another (for example, `publicart` and `exhibition` records are parented by `architecture` records, and `wayfinding` records reference architecture spaces), pass all related repositories together in a single run.
 
@@ -10,14 +10,15 @@ Because repositories depend on one another (for example, `publicart` and `exhibi
 go run -mod=vendor cmd/sfom-arch-validate/main.go [options] repo-path [repo-path...]
 ```
 
-Example across all four `work/` repositories:
+Example including the local selection of core Who's On First records:
 
 ```sh
 go run -mod=vendor cmd/sfom-arch-validate/main.go \
     work/sfomuseum-data-architecture \
     work/sfomuseum-data-exhibition \
     work/sfomuseum-data-publicart \
-    work/sfomuseum-data-wayfinding
+    work/sfomuseum-data-wayfinding \
+    work/sfomuseum-data-whosonfirst
 ```
 
 ### Flags
@@ -26,27 +27,59 @@ go run -mod=vendor cmd/sfom-arch-validate/main.go \
 | --- | --- | --- |
 | `-iterator-uri` | `repo://` | A valid `github.com/whosonfirst/go-whosonfirst/v5/iterate` URI. |
 | `-format` | `text` | Output format: `text`, `json`, or `csv`. |
-| `-check` | *(empty)* | Run/report only a single named check (for example `supersedes_asymmetric`). |
+| `-check` | *(empty)* | Restrict the report, exit status and eligible corrections to a named check. All checks still run. |
+| `-fix` | `false` | Plan eligible corrections. |
+| `-dry-run` | `true` | Preview the plan. Writing requires both `-fix` and `-dry-run=false` and the local `repo://` iterator. |
 
 ### Output Formats
 
 - **`text`** — One line per finding plus a summary count grouped by check name.
-- **`json`** — A JSON array of finding objects (`check`, `severity`, `id`, `repo`, `placetype`, `message`).
-- **`csv`** — RFC 4180 CSV with header row `check,severity,id,repo,placetype,message` for importing into spreadsheets or scripts.
+- **`json`** — A JSON array of findings (`check`, `severity`, `id`, `repo`, `message`, and, when applicable, `placetype` and `controlled`).
+- **`csv`** — CSV with header row `check,severity,controlled,id,repo,placetype,message`.
+
+`[CONTROLLED]` means the record lists the property being checked in `wof:controlled`. The declaration may reflect an editorial decision. It does not hide the finding. Plans and write progress go to standard error, separate from the report.
 
 ### Exit Codes
 
 - **`0`** — No findings with severity `error` (warnings may still be present).
-- **`1`** — At least one finding with severity `error`.
-- **`2`** — Missing repository arguments.
+- **`1`** — A reported error or a failure to load, validate or write.
+- **`2`** — Missing repository arguments, unknown check or invalid flag or format.
+
+## Reviewing and applying corrections
+
+Preview first, using the same repositories for review and application:
+
+```sh
+go run -mod=vendor ./cmd/sfom-arch-validate -fix -check is_current_inconsistent \
+    work/sfomuseum-data-architecture work/sfomuseum-data-exhibition
+```
+
+The preview lists each eligible record, the change and the evidence. The report still describes the original data, so a preview can exit with an error even when it proposes a correction. To apply the plan, repeat the command with `-dry-run=false` before the repository paths. `-fix -check hierarchy_stale`, for example, cannot change anything.
+
+A current record must have a matching top-level ID, a unique and consistent identity in the loaded sources, no parent or supersession cycle and no control on `mz:is_current`. It must also meet one of these conditions:
+
+1. `edtf:deprecated` is a complete `YYYY-MM-DD` date no later than today in UTC. This is independent evidence. A non-empty but uncertain, incomplete or future date requires review.
+2. With no deprecation value, the record names exactly one successor. That successor must be loaded, uniquely identified, outside cycles, not deprecated and explicitly list the original ID in `wof:supersedes`. No other loaded record may claim to supersede it.
+
+An absent reciprocal link does not say which record is wrong. The tool never adds one, copies a hierarchy or derives current status from a parent, an event date or a cessation date. A filtered report cannot remove a cycle or identity conflict from the safety checks.
+
+Use a clean checkout with no concurrent writers. The command checks the contents of the target and any supporting successor against their loaded versions. It replaces each regular file by renaming a temporary file in the same directory, preserving permission bits and leaving all other JSON, including `wof:lastmodified`, alone. This is **not a transaction across files**. On failure the command reports how many writes completed; inspect the diff before retrying. After successful writes it reloads all sources and reports remaining findings. A newly inactive parent can, for example, expose an active child.
+
+## What the graph knows
+
+The [graph package](../../graph) keeps every principal document, including its source, iterator path and declared repository. `Records(id)` can return zero, one or several documents. `Children(id)` follows explicit direct parents; `Members(id)` finds documents that mention the ID in any hierarchy, once per document, excluding self-references. A feature with multiple locations may appear in `Members` without being a direct child. `wof:belongsto` remains a separate declaration.
+
+Use `graph.New` and `Add` for individual feature bodies, or `graph.Load` for iterator sources. The validator uses the load callback to read museum placetypes and institutional identifiers before the raw bytes are discarded. The graph itself does not decide which source is authoritative, which placetypes can be parents or which properties may be edited.
 
 ---
 
 ## Validation Checks
 
-### `duplicate_id` *(error)*
+### `duplicate_id` and `id_mismatch`
 
-Two different GeoJSON files share the same `properties.wof:id`. The first record seen is kept for downstream checks and the duplicate is reported.
+Different sources declaring different repositories but agreeing on the indexed record fields and museum identifiers produce a duplicate warning. Other duplicates are errors. Conflicting copies are not resolved by input order. Neither kind of duplicate is eligible for correction.
+
+`id_mismatch` is an error when a supplied top-level ID or local repository filename disagrees with `properties.wof:id`. Compare [the exhibition file named 1763595023](https://github.com/sfomuseum-data/sfomuseum-data-exhibition/blob/main/data/176/359/502/3/1763595023.geojson) with [the file named 1863468163](https://github.com/sfomuseum-data/sfomuseum-data-exhibition/blob/main/data/186/346/816/3/1863468163.geojson). In the snapshot examined, both claimed the same ID:
 
 ```
 176/359/502/3/1763595023.geojson  ──► wof:id = 1763595023
@@ -55,11 +88,15 @@ Two different GeoJSON files share the same `properties.wof:id`. The first record
 
 ### `missing_parent` *(warning)*
 
-`properties.wof:parent_id` (when `> 0`) is not present in the loaded repositories. This is a warning rather than an error because top-level records often point to external core Who's On First records (such as the SFO campus ID `102527513`).
+The declared parent is absent from the loaded sources. This is a warning because the selection may be incomplete. Zero is Earth, not a missing value. Absent and negative parent values do not create direct edges.
+
+### `parent_cycle` *(error)*
+
+Following direct parents returns to the starting ID. Every participant is reported, including a feature naming itself. Hierarchy self-identifiers are not parent edges.
 
 ### `hierarchy_parent_mismatch` *(error)*
 
-`properties.wof:parent_id` is positive and `properties.wof:hierarchy` is present, but the `parent_id` value does not appear anywhere inside `wof:hierarchy`.
+A nonnegative direct parent appears in none of the child's populated hierarchy array entries. It need not appear in every entry.
 
 ```
 Record 200
@@ -69,12 +106,16 @@ Record 200
 
 ### `hierarchy_stale` *(error)*
 
-The parent record is loaded, and at least one key in the parent's `wof:hierarchy[0]` is either missing from the child's `wof:hierarchy[0]` or has a different ID.
+For each child hierarchy, no single parent hierarchy has all its keys and values in that child entry. Extra child keys are fine. The report shows the differences from a parent entry with the fewest differences. It does not mix keys from separate contexts or assume that array positions correspond.
 
 ```
 Parent 100: { "campus_id": 10, "terminal_id": 100 }
 Child  200: { "campus_id": 10, "terminal_id": 999 }   ◄── expected 100, got 999
 ```
+
+### `hierarchy_role_collision` *(warning)*
+
+If the differences are entirely keys identifying the child itself, the tool reports a warning instead. For example, a parent may identify itself as both `arcade_id` and `venue_id`. A child can retain that `arcade_id` while using its own ID for `venue_id`. Copying the parent's values would erase the child's identity.
 
 ### `placetype_unknown` *(warning)*
 
@@ -104,7 +145,7 @@ Asymmetric (error):
 
 ### `supersedes_cycle` *(error)*
 
-Following `wof:superseded_by` links forms a cycle (detected via three-color depth-first search):
+The graph follows both declarations from older to newer. If A names B as its successor and B names A as its predecessor, they describe one direction, not a cycle. A one-sided declaration can still complete a cycle. Every member of each mutually reachable group is reported, including self-links:
 
 ```
 [A] ── superseded_by ──► [B] ── superseded_by ──► [C]
@@ -129,7 +170,7 @@ A current, non-deprecated child (`mz:is_current: 1`) points to a parent record t
 
 ### `lineage_multiple_heads` / `lineage_multiple_tails` *(error)*
 
-Because a single logical exhibition (`sfomuseum:exhibition_id`) or public artwork (`sfomuseum:object_id`) may span multiple architectural phase shifts, its non-deprecated WOF records should form a **single linked list**: one head (no `wof:supersedes`) and one tail (no `wof:superseded_by`).
+For each exhibition (`sfomuseum:exhibition_id`) or public artwork (`sfomuseum:object_id`), the validator flags multiple non-deprecated records without predecessors or multiple records without successors. These are museum review rules, not a general requirement that Who's On First histories be linear.
 
 ```
 Valid lineage (exhibition:1234):
@@ -140,6 +181,10 @@ Broken lineage (multiple heads & tails):
   [WOF 101] ──► [WOF 102]
   [WOF 201] ──► [WOF 202]    ◄── disconnected!
 ```
+
+### `lineage_disconnected` *(warning)*
+
+One head and one tail do not prove connectedness: a separate cycle has neither. The validator checks whether the loaded non-deprecated records for the same logical key connect through either declaration, ignoring direction. A missing or deprecated intermediate phase can explain a gap. The tool does not infer a replacement edge or equate a phase's lifetime with the exhibition's dates.
 
 ## Notes
 

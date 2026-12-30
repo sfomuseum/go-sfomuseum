@@ -1,48 +1,33 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>{{.Title}}</title>
-  <link rel="stylesheet" href="/static/leaflet/leaflet.css">
+  <base href="{{if .TrailingSlash}}../../{{else}}../{{end}}">
+  {{template "viewer-head"}}
+  <link rel="stylesheet" href="static/leaflet/leaflet.css">
   <style>
-    body {
-      font-family: Helvetica, Arial, sans-serif;
-      margin: 1rem;
-      color: #111827;
-    }
-    nav {
-      display: flex;
-      gap: 1rem;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-bottom: 1rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    a {
-      color: #1d4ed8;
-    }
     svg {
       max-width: 100%;
       height: auto;
     }
-    .meta {
-      font-size: 0.85rem;
-      color: #4b5563;
-      margin-bottom: 1rem;
-    }
     .layout {
+      --pane-height: max(420px, calc(100vh - 13rem));
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(320px, 42%);
       gap: 1rem;
       align-items: start;
     }
+    @media (min-width: 901px) {
+      .layout.with-children {
+        grid-template-columns: minmax(0, 1fr) clamp(15rem, 21%, 22rem) minmax(320px, 32%);
+      }
+    }
     .graph-pane {
       position: relative;
       overflow: hidden;
       min-width: 0;
-      height: calc(100vh - 8rem);
-      min-height: 420px;
+      height: var(--pane-height);
       border: 1px solid #e5e7eb;
       border-radius: 6px;
       background: #ffffff;
@@ -96,7 +81,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      max-height: calc(100vh - 8rem);
+      max-height: var(--pane-height);
       min-width: 0;
     }
     .map-card {
@@ -106,6 +91,7 @@
       overflow: hidden;
       flex-shrink: 0;
     }
+    .children h2,
     .map-card h2,
     .geojson-sidebar h2 {
       font-size: 0.85rem;
@@ -165,7 +151,10 @@
     }
     @media (max-width: 900px) {
       .layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .children {
+        max-height: 40vh;
       }
       .sidebar {
         max-height: none;
@@ -177,22 +166,34 @@
   </style>
 </head>
 <body>
-  <nav>
-    <a href="/">Index</a>
-    <strong>{{.Title}}</strong>
-    <a href="/id/{{.ID}}?depth={{.Depth}}&children={{.ChildrenToggle}}">{{.ChildrenLabel}}</a>
-    <a href="/id/{{.ID}}?depth={{.DepthMinus}}&children={{.IncludeChildren}}">Depth -</a>
-    <a href="/id/{{.ID}}?depth={{.DepthPlus}}&children={{.IncludeChildren}}">Depth +</a>
-    <a href="/raw/{{.ID}}">Raw GeoJSON</a>
+  {{template "header" .}}
+  <div class="container-fluid px-3 pb-3">
+  <nav class="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Record controls">
+    <h1 class="h5 mb-0 me-auto">{{.Title}}</h1>
+    {{if .ChildCount}}
+    <a class="btn btn-sm btn-outline-primary" href="id/{{.ID}}?depth={{.Depth}}&children={{.ChildrenToggle}}">{{.ChildrenLabel}} ({{.ChildCount}})</a>
+    {{else}}<span class="small text-body-secondary">No direct children</span>{{end}}
+    <div class="btn-group btn-group-sm" role="group" aria-label="Graph hops" title="Number of relationship steps to follow from the selected record.">
+      <a class="btn btn-outline-secondary" href="id/{{.ID}}?depth={{.DepthMinus}}&children={{.IncludeChildren}}" aria-label="Decrease hops">&minus;</a>
+      <span class="btn btn-outline-secondary pe-none">{{.Depth}} hop{{if ne .Depth 1}}s{{end}}</span>
+      <a class="btn btn-outline-secondary" href="id/{{.ID}}?depth={{.DepthPlus}}&children={{.IncludeChildren}}" aria-label="Increase hops">+</a>
+    </div>
+    {{if .RawGeoJSON}}<a class="btn btn-sm btn-outline-secondary" href="raw/{{.ID}}">Raw GeoJSON</a>{{end}}
   </nav>
-  <div class="meta">
+  {{if .Conflicts}}
+  <div class="alert alert-warning">
+    Conflicting records for this ID. No source was selected.
+    <ul class="mb-0">{{range .Conflicts}}<li>{{.Source}}: {{.Path}} — {{.Name}}</li>{{end}}</ul>
+  </div>
+  {{end}}
+  <div class="small text-body-secondary mb-3">
     Solid black = <code>wof:parent_id</code> &nbsp;|&nbsp;
     Blue arrow = <code>wof:superseded_by</code> &nbsp;|&nbsp;
     Slate dashed = <code>wof:supersedes</code> &nbsp;|&nbsp;
     Solid blue border = current, dashed gray = inactive, dashed red = deprecated, dotted amber = missing/external.
     Click any node to re-center.
   </div>
-  <div class="layout">
+  <div class="layout{{if .Children}} with-children{{end}}">
     <main class="graph-pane" id="graph-pane">
       <div class="graph-controls" aria-label="Graph zoom controls">
         <button type="button" id="zoom-in" title="Zoom in">+</button>
@@ -203,6 +204,17 @@
         {{.SVG}}
       </div>
     </main>
+    {{if .Children}}
+    <section class="children" aria-labelledby="children-title" tabindex="0">
+      <h2 id="children-title">Direct children ({{.ChildCount}})</h2>
+      <ul class="list-unstyled small mb-0">
+        {{range .Children}}
+        <li><a href="id/{{.ID}}">{{.ID}}{{if .Name}} — {{.Name}}{{end}}</a>
+          {{if .PreferredPlacetype}}({{.PreferredPlacetype}}){{else if .Placetype}}({{.Placetype}}){{end}}</li>
+        {{end}}
+      </ul>
+    </section>
+    {{end}}
     <div class="sidebar">
       <section class="map-card">
         <h2>Geometry <span id="map-meta"></span></h2>
@@ -220,7 +232,8 @@
       </aside>
     </div>
   </div>
-  <script src="/static/leaflet/leaflet.js"></script>
+  </div>
+  <script src="static/leaflet/leaflet.js"></script>
   <script>
     (function () {
       const pane = document.getElementById("graph-pane");
@@ -374,7 +387,7 @@
         }
       }
 
-      L.Icon.Default.imagePath = "/static/leaflet/images/";
+      L.Icon.Default.imagePath = "static/leaflet/images/";
 
       const mapEl = document.createElement("div");
       mapEl.id = "feature-map";

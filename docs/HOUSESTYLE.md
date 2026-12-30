@@ -9,6 +9,7 @@ This document captures the coding, layout, and documentation conventions used in
 * [Naming](#naming)
 * [Readability and whitespace](#readability-and-whitespace)
 * [Error handling](#error-handling)
+* [HTTP handlers](#http-handlers)
 * [Data structures and concurrency](#data-structures-and-concurrency)
 * [Testing](#testing)
 * [Documentation](#documentation)
@@ -52,6 +53,31 @@ This document captures the coding, layout, and documentation conventions used in
 * Do not silently ignore errors that affect control flow or correctness (including `iter.Close()` and `writers.Close(ctx)`).
 * When multiple concurrent operations can fail, collect and return them with `errors.Join`.
 * Return `ctx.Err()` when a context is canceled.
+
+## HTTP handlers
+
+* Name handler parameters `(rsp http.ResponseWriter, req *http.Request)`.
+* Use `github.com/aaronland/go-http/v5/slog` (imported as `http_slog`) for logging inside handlers. `LoggerWithRequest(req, nil)` adds request details to the default logger. Pass additional fields such as record IDs and errors as key-value pairs rather than formatting them into the message.
+
+  ```go
+  func handleRecord(rsp http.ResponseWriter, req *http.Request) {
+
+      logger := http_slog.LoggerWithRequest(req, nil)
+      rec, err := loadRecord(req.Context(), req.PathValue("id"))
+
+      if err != nil {
+          logger.Error("Failed to load record", "error", err)
+          http.Error(rsp, "Failed to load record.", http.StatusInternalServerError)
+          return
+      }
+
+      err = json.NewEncoder(rsp).Encode(rec)
+
+      if err != nil {
+          logger.Error("Failed to write record", "error", err)
+      }
+  }
+  ```
 
 ## Data structures and concurrency
 
