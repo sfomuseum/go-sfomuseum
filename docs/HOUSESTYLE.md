@@ -1,0 +1,83 @@
+# House Style
+
+_Note: This document was originally written by machines. It has been reviewed and approved by humans._
+
+This document captures the coding, layout, and documentation conventions used in `go-sfomuseum`. It is a guide for keeping new code consistent with the rest of the repository—boring, readable code is preferred over cleverness.
+
+## Contents
+
+* [Naming](#naming)
+* [Readability and whitespace](#readability-and-whitespace)
+* [Error handling](#error-handling)
+* [Data structures and concurrency](#data-structures-and-concurrency)
+* [Testing](#testing)
+* [Documentation](#documentation)
+
+## Naming
+
+* Use **`snake_case`** for local variables and package-level flag variables:
+
+  ```go
+  parent_id, err := properties.ParentId(body)
+  iterator_uri := cli_reader.IteratorURI(propagate_iterator_uri, propagate_reader_uri)
+  ```
+
+* Keep standard Go `PascalCase` for exported types, functions, methods, and struct fields.
+* Use short, plain names for loop and error variables (`err`, `rec`, `id`, `wr`, `ex`, `fs`, `qs`).
+
+## Readability and whitespace
+
+* Prefer **boring, straightforward code** over clever Go one-liners.
+* Multiple lines and extra whitespace are encouraged. Leave a blank line after the opening brace of a function and between logical steps.
+* Avoid chaining assignments inside `if` statements. Write the assignment on its own line, leave a blank line, then check the error:
+
+  ```go
+  body, err := rec.ReadAllAndClose()
+
+  if err != nil {
+      return fmt.Errorf("Failed to read '%s', %w", rec.Path, err)
+  }
+  ```
+
+* Add comments only where the intent isn't obvious (for example, why writers are only closed on success).
+
+## Error handling
+
+* Wrap returned errors with `%w` and start messages with a capital letter (commonly `"Failed to ..."` or `"Unable to ..."`):
+
+  ```go
+  return fmt.Errorf("Failed to create writer for '%s', %w", writer_uri, err)
+  ```
+
+* Do not silently ignore errors that affect control flow or correctness (including `iter.Close()` and `writers.Close(ctx)`).
+* When multiple concurrent operations can fail, collect and return them with `errors.Join`.
+* Return `ctx.Err()` when a context is canceled.
+
+## Data structures and concurrency
+
+* Prefer explicit initialization with `make(...)` and `new(...)`:
+
+  ```go
+  errs := make([]error, 0)
+  visited := make(map[int64]bool)
+  mu := new(sync.Mutex)
+  wg := new(sync.WaitGroup)
+  ```
+
+* Use `sync.Mutex` rather than `sync.RWMutex` when you only ever call `Lock()` and `Unlock()`.
+* Protect shared state accessed across iterator callbacks or goroutines with a mutex, and expose safe getters when callers may read counters concurrently (for example `Traveler.GetStep()`).
+
+## Testing
+
+* Keep tests self-contained using `t.TempDir()`, minimal inline GeoJSON fixtures, and local `fs://` / `repo://` readers and writers (or tiny in-memory fakes).
+* Include `"wof:repo"` and `"src:geom"` on fixtures passed through the `whosonfirst://` exporter.
+* Run relevant package tests with the race detector:
+
+  ```sh
+  go test -race ./path/to/package/...
+  ```
+
+## Documentation
+
+* Write concept docs in `docs/<TOPIC>.md` in plain, accessible language, followed by concise Go examples and summary tables.
+* Link new docs from `docs/README.md`.

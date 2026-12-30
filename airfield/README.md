@@ -31,7 +31,7 @@ It's not great. It's just what we're doing today. The goal right now is to expec
 
 ### Data storage for "lookups"
 
-The default data storage layer for lookup is an in-memory `sync.Map`. This works well for most cases and enforces a degree of moderation around the size of lookup tables. Another approach would be to use the [philippgille/gokv](https://github.com/philippgille/gokv) package (or equivalent) which is a simple interface with multiple storage backends. TBD..
+Lookups use typed in-memory indexes. Only successfully built embedded indexes are shared. Other sources and `Append` calls are scoped to the individual lookup. Treat returned records as read-only.
 
 ## Airlines
 

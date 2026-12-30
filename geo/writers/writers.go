@@ -170,13 +170,36 @@ func (writers *Writers) Close(ctx context.Context) error {
 
 // AsFeatureCollection flushes the internal buffers and returns the written subject and depiction features as a GeoJSON FeatureCollection.
 func (writers *Writers) AsFeatureCollection() (*geojson.FeatureCollection, error) {
+	return writers.AsFeatureCollectionWithDefaults(nil, nil)
+}
 
-	writers.depictionBufWriter.Flush()
-	writers.subjectBufWriter.Flush()
+// AsFeatureCollectionWithDefaults uses the original records for unchanged
+// features that were intentionally not written.
+func (writers *Writers) AsFeatureCollectionWithDefaults(subject, depiction []byte) (*geojson.FeatureCollection, error) {
+
+	err := writers.depictionBufWriter.Flush()
+
+	if err != nil {
+		return nil, fmt.Errorf("Failed to flush depiction, %w", err)
+	}
+
+	err = writers.subjectBufWriter.Flush()
+
+	if err != nil {
+		return nil, fmt.Errorf("Failed to flush subject, %w", err)
+	}
+
+	if writers.subjectBuf.Len() > 0 {
+		subject = writers.subjectBuf.Bytes()
+	}
+
+	if writers.depictionBuf.Len() > 0 {
+		depiction = writers.depictionBuf.Bytes()
+	}
 
 	fc := geojson.NewFeatureCollection()
 
-	new_subject_body, err := geojson.UnmarshalFeature(writers.subjectBuf.Bytes())
+	new_subject_body, err := geojson.UnmarshalFeature(subject)
 
 	if err != nil {
 		slog.Error("Bad subject buffer", "body", string(writers.subjectBuf.Bytes()))
@@ -185,7 +208,7 @@ func (writers *Writers) AsFeatureCollection() (*geojson.FeatureCollection, error
 
 	fc.Append(new_subject_body)
 
-	new_depiction_body, err := geojson.UnmarshalFeature(writers.depictionBuf.Bytes())
+	new_depiction_body, err := geojson.UnmarshalFeature(depiction)
 
 	if err != nil {
 		return nil, fmt.Errorf("Failed to unmarshal feature from depiction buffer, %w", err)

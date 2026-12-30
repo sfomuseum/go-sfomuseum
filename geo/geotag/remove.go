@@ -115,34 +115,22 @@ func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptio
 
 	alt_rsp := gjson.GetBytes(depiction_body, "properties.src:geom_alt")
 
-	if !alt_rsp.Exists() {
-		logger.Warn("Depiction is missing geom_alt property")
-	} else {
+	alt_geoms := make([]string, 0)
+	has_fov := false
+	var deprecated_alt []byte
 
-		logger.Debug("Update alt geom(s)")
-
-		// Derive new geom_alt array
-
-		fov_label := "geotag-fov"
-		alt_geoms := make([]string, 0)
-
-		for _, r := range alt_rsp.Array() {
-			label := r.String()
-
-			if label != fov_label {
-				logger.Debug("Append alt geom", "label", label)
-				alt_geoms = append(alt_geoms, label)
-			}
+	for _, r := range alt_rsp.Array() {
+		if r.String() == GEOTAG_LABEL {
+			has_fov = true
+			continue
 		}
+		alt_geoms = append(alt_geoms, r.String())
+	}
 
+	if has_fov {
 		depiction_update["properties.src:geom_alt"] = alt_geoms
 
-		// Deprecate alt geom
-		// START OF put me in a function somewhere...
-
-		logger.Debug("Deprecated alt geom", "label", fov_label)
-
-		alt_args, err := uri.NewAlternateURIArgsFromAltLabel(fov_label)
+		alt_args, err := uri.NewAlternateURIArgsFromAltLabel(GEOTAG_LABEL)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to derive URI args from geotag-fov alt label, %w", err)
@@ -184,24 +172,23 @@ func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptio
 			return nil, fmt.Errorf("Failed to assign properties to alt depiction, %w", err)
 		}
 
-		_, new_alt_body, err = export.Export(ctx, new_alt_body)
+		_, deprecated_alt, err = export.Export(ctx, new_alt_body)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to export alt depiction, %w", err)
 		}
 
-		_, err = wof_writer.WriteBytes(ctx, writers.DepictionWriter, new_alt_body)
-
-		if err != nil {
-			return nil, fmt.Errorf("Failed to write changes for alt depiction, %w", err)
-		}
-
-		// END OF put me in a function somewhere...
 	}
 
 	// Update depiction geometry
 
 	logger.Debug("Update depiction geometry")
+
+	depiction_body, err = export.RemoveProperties(ctx, depiction_body, depiction_remove)
+
+	if err != nil {
+		return nil, fmt.Errorf("Failed to remove properties from depiction, %w", err)
+	}
 
 	depiction_geom_opts := &DeriveGeometryForDepictionOptions{
 		WhosOnFirstReader: opts.WhosOnFirstReader,
@@ -227,12 +214,6 @@ func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptio
 	// Apply depiction changes
 
 	logger.Debug("Apply changes for depiction")
-
-	depiction_body, err = export.RemoveProperties(ctx, depiction_body, depiction_remove)
-
-	if err != nil {
-		return nil, fmt.Errorf("Failed to remove properties from depiction, %w", err)
-	}
 
 	depiction_body, err = export.AssignProperties(ctx, depiction_body, depiction_update)
 
@@ -283,7 +264,7 @@ func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptio
 		DepictionReader:   opts.DepictionReader,
 	}
 
-	subject_geom, err := DeriveGeometryForSubject(ctx, subject_geom_opts, subject_body)
+	subject_geom, err := deriveSubject(ctx, subject_geom_opts, subject_body, &depiction_id, subject_update)
 
 	if err != nil {
 		return nil, fmt.Errorf("Failed to derive geometry for subject, %w", err)
@@ -299,6 +280,10 @@ func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptio
 	}
 
 	subject_update["geometry"] = subject_geom
+
+	if _, ok := subject_update["properties."+geo.RESERVED_GEOTAG_DEPICTIONS]; ok {
+		subject_update["properties."+geo.RESERVED_GEOTAG_LASTMODIFIED] = time.Now().Unix()
+	}
 
 	// Apply changes for subject
 
@@ -323,6 +308,14 @@ func RemoveGeotagDepiction(ctx context.Context, opts *RemoveGeotagDepictionOptio
 	}
 
 	// Write changes (for depiction and subject)
+
+	if has_fov {
+		_, err = wof_writer.WriteBytes(ctx, writers.DepictionWriter, deprecated_alt)
+
+		if err != nil {
+			return nil, fmt.Errorf("Failed to write changes for alt depiction, %w", err)
+		}
+	}
 
 	logger.Debug("Write changes for depiction")
 

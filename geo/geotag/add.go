@@ -317,57 +317,28 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 		}
 	}
 
-	subject_geom_ids := make([]int64, 0)
+	georef_opts := &DeriveGeoreferenceCoordsOptions{WhosOnFirstReader: opts.WhosOnFirstReader}
+	subject_points, err := DeriveGeoreferenceCoords(ctx, georef_opts, subject_body)
 
-	georefs_path := fmt.Sprintf("properties.%s", geo.RESERVED_GEOREFERENCE_DEPICTIONS)
-	georefs_rsp := gjson.GetBytes(subject_body, georefs_path)
-
-	for _, r := range georefs_rsp.Array() {
-
-		r_id := r.Int()
-
-		if !slices.Contains(subject_geom_ids, r_id) {
-			subject_geom_ids = append(subject_geom_ids, r_id)
-		}
+	if err != nil {
+		return nil, fmt.Errorf("Failed to derive subject georeferences, %w", err)
 	}
 
-	// derive subject_geom_ids from georeferernces...
+	depiction_points, err := DeriveGeoreferenceCoords(ctx, georef_opts, depiction_body)
 
-	if len(subject_geom_ids) > 0 {
-
-		subject_orb_geom, err := geometry.DeriveMultiPointFromIds(ctx, opts.WhosOnFirstReader, subject_geom_ids...)
-
-		if err != nil {
-			return nil, fmt.Errorf("Failed to derive multipoint geometry for subject, %w", err)
-		}
-
-		// Now append the geometry for the depiction
-		// This extra step is necessary to satisfy Golang generics wah-wah for slices.Contains below
-		subject_points := subject_orb_geom.(orb.MultiPoint)
-
-		for _, coord := range depictions_coords {
-
-			pt := orb.Point(coord)
-
-			if !slices.Contains(subject_points, pt) {
-				subject_points = append(subject_points, pt)
-			}
-		}
-
-		new_mp := orb.MultiPoint(subject_points)
-		new_geom := geojson.NewGeometry(new_mp)
-
-		subject_updates["geometry"] = new_geom
-	} else {
-		// No other geometries so just append the geometry for the depiction
-		// Which might be the "default" geometry if there are no pointers
-		subject_updates["geometry.type"] = "MultiPoint"
-		subject_updates["geometry.coordinates"] = depictions_coords
+	if err != nil {
+		return nil, fmt.Errorf("Failed to derive depiction georeferences, %w", err)
 	}
 
-	// END OF...
+	for _, coord := range depictions_coords {
+		subject_points = geometry.AddPointIfNotExist(subject_points, orb.Point(coord))
+	}
 
-	subject_updates["properties.geotag:whosonfirst_belongsto"] = subject_wof_belongsto
+	for _, pt := range depiction_points {
+		subject_points = geometry.AddPointIfNotExist(subject_points, pt)
+	}
+
+	subject_updates["geometry"] = geojson.NewGeometry(subject_points)
 
 	if len(subject_wof_camera) > 0 {
 		subject_updates["properties.geotag:whosonfirst_camera"] = subject_wof_camera
@@ -448,6 +419,13 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 		}
 	}
 
+	for _, id := range depiction_wof_belongsto {
+		if !slices.Contains(subject_wof_belongsto, id) {
+			subject_wof_belongsto = append(subject_wof_belongsto, id)
+		}
+	}
+
+	subject_updates["properties.geotag:whosonfirst_belongsto"] = subject_wof_belongsto
 	subject_changed, subject_body, err := export.AssignPropertiesIfChanged(ctx, subject_body, subject_updates)
 
 	if err != nil {
@@ -493,6 +471,11 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 		"properties.geotag:whosonfirst_target":    target_parent_id,
 		"properties.geotag:whosonfirst_belongsto": depiction_wof_belongsto,
 		"properties.geotag:subject":               subject_id,
+	}
+
+	if len(depiction_points) > 0 {
+		depiction_points = geometry.AddPointIfNotExist(depiction_points, orb.Point(camera_coord))
+		depiction_updates["geometry"] = geojson.NewGeometry(depiction_points)
 	}
 
 	geom_alt := []string{
@@ -636,7 +619,7 @@ func AddGeotagDepiction(ctx context.Context, opts *AddGeotagDepictionOptions, up
 
 	//
 
-	fc, err := writers.AsFeatureCollection()
+	fc, err := writers.AsFeatureCollectionWithDefaults(subject_body, depiction_body)
 
 	if err != nil {
 		return nil, fmt.Errorf("Failed to derive feature collection, %w", err)

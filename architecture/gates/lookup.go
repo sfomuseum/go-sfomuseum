@@ -8,40 +8,31 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
-	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/sfomuseum/go-sfomuseum/v2/architecture"
 	"github.com/sfomuseum/go-sfomuseum/v2/architecture/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/internal/lookup"
 )
 
 // DATA_JSON is the filename of the embedded precompiled gates JSON data file.
 const DATA_JSON string = "gates.json"
 
-var lookup_table *sync.Map
-var lookup_idx int64
-var lookup_mu sync.Mutex
+var embedded lookup.Cache[Gate]
 
-var lookup_init sync.Once
-var lookup_init_err error
-
-// GatesLookupFunc populates the package lookup table when invoked.
+// GatesLookupFunc populates the lookup table when invoked.
 type GatesLookupFunc func(context.Context)
 
 // GatesLookup implements architecture.Lookup backed by SFO Museum gate data.
 type GatesLookup struct {
+	index lookup.Index[Gate]
 	architecture.Lookup
 }
 
 func init() {
 	ctx := context.Background()
 	architecture.RegisterLookup(ctx, "gates", NewLookup)
-
-	lookup_idx = int64(0)
 }
 
 // NewLookup returns an architecture.Lookup instance backed by SFO Museum gate data.
@@ -100,15 +91,23 @@ func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 
 	default:
 
-		fs := data.FS
-		fh, err := fs.Open(DATA_JSON)
+		l := &GatesLookup{}
+		err = embedded.Load(ctx, &l.index, func() error {
+			fs := data.FS
+			fh, err := fs.Open(DATA_JSON)
+
+			if err != nil {
+				return fmt.Errorf("Failed to load local precompiled data, %w", err)
+			}
+
+			return l.index.Build(ctx, NewLookupFuncWithReader(ctx, fh), lookupCodes)
+		})
 
 		if err != nil {
-			return nil, fmt.Errorf("Failed to load local precompiled data, %w", err)
+			return nil, err
 		}
 
-		lookup_func := NewLookupFuncWithReader(ctx, fh)
-		return NewLookupWithLookupFunc(ctx, lookup_func)
+		return l, nil
 	}
 }
 
@@ -124,12 +123,7 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GatesLookupFu
 	err := json.UnmarshalDecode(dec, &gates_list)
 
 	if err != nil {
-
-		lookup_func := func(ctx context.Context) {
-			lookup_init_err = err
-		}
-
-		return lookup_func
+		return lookup.Rows[Gate](nil, err)
 	}
 
 	return NewLookupFuncWithGates(ctx, gates_list)
@@ -139,44 +133,20 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GatesLookupFu
 // with gates_list when invoked.
 func NewLookupFuncWithGates(ctx context.Context, gates_list []*Gate) GatesLookupFunc {
 
-	lookup_func := func(ctx context.Context) {
-
-		table := new(sync.Map)
-
-		for _, data := range gates_list {
-
-			select {
-			case <-ctx.Done():
-				lookup_init_err = ctx.Err()
-				return
-			default:
-				// pass
-			}
-
-			appendData(ctx, table, data)
-		}
-
-		lookup_table = table
-	}
-
-	return lookup_func
+	return lookup.Rows(gates_list, nil)
 }
 
-// NewLookupWithLookupFunc returns an architecture.Lookup instance initialized once using lookup_func.
+// NewLookupWithLookupFunc returns an architecture.Lookup instance initialized using lookup_func.
 func NewLookupWithLookupFunc(ctx context.Context, lookup_func GatesLookupFunc) (architecture.Lookup, error) {
 
-	fn := func() {
-		lookup_func(ctx)
+	l := &GatesLookup{}
+	err := l.index.Build(ctx, lookup_func, lookupCodes)
+
+	if err != nil {
+		return nil, err
 	}
 
-	lookup_init.Do(fn)
-
-	if lookup_init_err != nil {
-		return nil, lookup_init_err
-	}
-
-	l := GatesLookup{}
-	return &l, nil
+	return l, nil
 }
 
 // NewLookupFromIterator compiles gate data from iterator_sources using iterator_uri
@@ -196,27 +166,10 @@ func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_so
 // Find returns all *Gate records matching code, sorted by inception and cessation dates.
 func (l *GatesLookup) Find(ctx context.Context, code string) ([]any, error) {
 
-	pointers, ok := lookup_table.Load(code)
+	gates := l.index.Find(code)
 
-	if !ok {
+	if len(gates) == 0 {
 		return nil, fmt.Errorf("Code '%s' not found", code)
-	}
-
-	gates := make([]*Gate, 0)
-
-	for _, p := range pointers.([]string) {
-
-		if !strings.HasPrefix(p, "pointer:") {
-			return nil, fmt.Errorf("Invalid pointer '%s'", p)
-		}
-
-		row, ok := lookup_table.Load(p)
-
-		if !ok {
-			return nil, fmt.Errorf("Invalid pointer '%s'", p)
-		}
-
-		gates = append(gates, row.(*Gate))
 	}
 
 	sort.Slice(gates, func(i, j int) bool {
@@ -244,15 +197,22 @@ func (l *GatesLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 // Append indexes data (expected to be *Gate) into the lookup table.
 func (l *GatesLookup) Append(ctx context.Context, data any) error {
-	return appendData(ctx, lookup_table, data.(*Gate))
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	record, ok := data.(*Gate)
+
+	if !ok || record == nil {
+		return fmt.Errorf("Expected *Gate, got %T", data)
+	}
+
+	l.index.Append(record, lookupCodes(record))
+	return nil
 }
 
-func appendData(ctx context.Context, table *sync.Map, data *Gate) error {
-
-	idx := atomic.AddInt64(&lookup_idx, 1)
-
-	pointer := fmt.Sprintf("pointer:%d", idx)
-	table.Store(pointer, data)
+func lookupCodes(data *Gate) []string {
 
 	str_wofid := strconv.FormatInt(data.WhosOnFirstId, 10)
 
@@ -261,36 +221,5 @@ func appendData(ctx context.Context, table *sync.Map, data *Gate) error {
 		str_wofid,
 	}
 
-	lookup_mu.Lock()
-	defer lookup_mu.Unlock()
-
-	for _, code := range possible_codes {
-
-		if code == "" {
-			continue
-		}
-
-		pointers := make([]string, 0)
-		has_pointer := false
-
-		others, ok := table.Load(code)
-
-		if ok {
-
-			pointers = others.([]string)
-		}
-
-		if slices.Contains(pointers, pointer) {
-			has_pointer = true
-		}
-
-		if has_pointer {
-			continue
-		}
-
-		pointers = append(pointers, pointer)
-		table.Store(code, pointers)
-	}
-
-	return nil
+	return possible_codes
 }

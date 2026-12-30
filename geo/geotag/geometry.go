@@ -34,16 +34,21 @@ type DeriveGeometryForSubjectOptions struct {
 	DepictionReader reader.Reader
 }
 
-// DeriveGeoreferenceCoords extracts unique Who's On First IDs from `properties.georef:depictions` in 'body' and returns their derived MultiPoint coordinates.
+// DeriveGeoreferenceCoords resolves the places in georef:depicted, not image IDs.
 func DeriveGeoreferenceCoords(ctx context.Context, opts *DeriveGeoreferenceCoordsOptions, body []byte) (orb.MultiPoint, error) {
 
 	// Note: Defining this as *orb.MultiPoint makes all the slice.Contains stuff below sad.
 	coords := orb.MultiPoint(make([]orb.Point, 0))
 
-	georef_rsp := gjson.GetBytes(body, "properties.georef:depictions")
+	georef_rsp := gjson.GetBytes(body, "properties."+geo.RESERVED_GEOREFERENCE_DEPICTED)
 	georef_ids := make([]int64, 0)
 
-	for _, ids_rsp := range georef_rsp.Map() {
+	// Subjects group IDs by label; depictions store an array of labeled references.
+	georef_rsp.ForEach(func(key, ids_rsp gjson.Result) bool {
+
+		if georef_rsp.IsArray() {
+			ids_rsp = ids_rsp.Get(geo.RESERVED_WOF_DEPICTS)
+		}
 
 		for _, id_rsp := range ids_rsp.Array() {
 
@@ -53,7 +58,9 @@ func DeriveGeoreferenceCoords(ctx context.Context, opts *DeriveGeoreferenceCoord
 				georef_ids = append(georef_ids, id)
 			}
 		}
-	}
+
+		return true
+	})
 
 	if len(georef_ids) > 0 {
 
@@ -113,6 +120,10 @@ func DeriveGeometryForDepiction(ctx context.Context, opts *DeriveGeometryForDepi
 
 // DeriveGeometryForSubject returns a Point, MultiPoint, or nil GeoJSON geometry derived from a subject's georeference coordinates and its geotagged depictions' camera coordinates.
 func DeriveGeometryForSubject(ctx context.Context, opts *DeriveGeometryForSubjectOptions, body []byte) (*geojson.Geometry, error) {
+	return deriveSubject(ctx, opts, body, nil, nil)
+}
+
+func deriveSubject(ctx context.Context, opts *DeriveGeometryForSubjectOptions, body []byte, removed *int64, updates map[string]any) (*geojson.Geometry, error) {
 
 	georef_opts := &DeriveGeoreferenceCoordsOptions{
 		WhosOnFirstReader: opts.WhosOnFirstReader,
@@ -126,15 +137,34 @@ func DeriveGeometryForSubject(ctx context.Context, opts *DeriveGeometryForSubjec
 
 	geotag_path := fmt.Sprintf("properties.%s", geo.RESERVED_GEOTAG_DEPICTIONS)
 	geotag_rsp := gjson.GetBytes(body, geotag_path)
+	remaining := make([]int64, 0)
+	parents := make(map[string][]int64)
 
 	for _, id_rsp := range geotag_rsp.Array() {
 
 		depiction_id := id_rsp.Int()
 
+		if removed != nil && depiction_id == *removed || slices.Contains(remaining, depiction_id) {
+			continue
+		}
+
+		remaining = append(remaining, depiction_id)
 		depiction_body, err := wof_reader.LoadBytes(ctx, opts.DepictionReader, depiction_id)
 
 		if err != nil {
 			return nil, fmt.Errorf("Failed to load record for depiction (%d), %w", depiction_id, err)
+		}
+
+		if updates != nil {
+			for _, key := range []string{"geotag:whosonfirst_camera", "geotag:whosonfirst_target", geo.RESERVED_GEOTAG_BELONGSTO} {
+				path := "properties." + key
+				for _, value := range gjson.GetBytes(depiction_body, path).Array() {
+					id := value.Int()
+					if id >= 0 && !slices.Contains(parents[path], id) {
+						parents[path] = append(parents[path], id)
+					}
+				}
+			}
 		}
 
 		lat_rsp := gjson.GetBytes(depiction_body, "properties.geotag:camera_latitude")
@@ -150,6 +180,13 @@ func DeriveGeometryForSubject(ctx context.Context, opts *DeriveGeometryForSubjec
 			if !slices.Contains(coords, pt) {
 				coords = append(coords, pt)
 			}
+		}
+	}
+
+	if updates != nil && len(remaining) > 0 {
+		updates[geotag_path] = remaining
+		for path, ids := range parents {
+			updates[path] = ids
 		}
 	}
 

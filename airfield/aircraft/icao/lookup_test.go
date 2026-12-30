@@ -14,10 +14,6 @@ func TestICAOLookupCancelReturnsError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	lookup_init = sync.Once{}
-	lookup_init_err = nil
-	lookup_table = nil
-
 	body := `[{"designator":"B738","manufacturer_code":"BOEING"}]`
 	r := io.NopCloser(strings.NewReader(body))
 
@@ -32,10 +28,6 @@ func TestICAOLookupCancelReturnsError(t *testing.T) {
 func TestICAOLookupConcurrentAppendAndFind(t *testing.T) {
 
 	ctx := context.Background()
-
-	lookup_init = sync.Once{}
-	lookup_init_err = nil
-	lookup_table = new(sync.Map)
 
 	lu := &ICAOLookup{}
 

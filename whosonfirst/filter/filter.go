@@ -4,70 +4,41 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/sfomuseum/go-sfomuseum/v2/internal/parallel"
 	"github.com/whosonfirst/go-reader/v2"
 	"github.com/whosonfirst/go-whosonfirst/v5/feature/properties"
 	wof_reader "github.com/whosonfirst/go-whosonfirst/v5/reader"
 )
 
-// FilterByLastModified iterates through 'ids' and removes entries that can be read by 'target_r' and whose "wof:lastmodified" value
-// is greater than or equal to the corresponding record read by `source_r`.
+// FilterByLastModified keeps IDs missing from the target or newer at the source.
 func FilterByLastModified(ctx context.Context, source_r reader.Reader, target_r reader.Reader, ids ...int64) ([]int64, error) {
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	keep, err := parallel.Map(ctx, ids, func(id int64) (bool, error) {
+
+		target, err := wof_reader.LoadBytes(ctx, target_r, id)
+
+		if err != nil {
+			return true, ctx.Err()
+		}
+
+		source, err := wof_reader.LoadBytes(ctx, source_r, id)
+
+		if err != nil {
+			return false, fmt.Errorf("Failed to load %d from source, %w", id, err)
+		}
+
+		return properties.LastModified(source) > properties.LastModified(target), nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("Failed to filter IDs, %w", err)
+	}
 
 	filtered := make([]int64, 0)
 
-	done_ch := make(chan bool)
-	err_ch := make(chan error)
-	id_ch := make(chan int64)
-
-	for _, id := range ids {
-
-		go func(ctx context.Context, id int64) {
-
-			defer func() {
-				done_ch <- true
-			}()
-
-			t, err := wof_reader.LoadBytes(ctx, target_r, id)
-
-			if err != nil {
-				id_ch <- id
-				return
-			}
-
-			s, err := wof_reader.LoadBytes(ctx, source_r, id)
-
-			if err != nil {
-				err_ch <- fmt.Errorf("Failed to load %d from source, %w", id, err)
-				return
-			}
-
-			t_lastmod := properties.LastModified(t)
-			s_lastmod := properties.LastModified(s)
-
-			if s_lastmod > t_lastmod {
-				id_ch <- id
-			}
-
-		}(ctx, id)
-
-	}
-
-	remaining := len(ids)
-
-	for remaining > 0 {
-
-		select {
-		case <-ctx.Done():
-			break
-		case <-done_ch:
-			remaining -= 1
-		case err := <-err_ch:
-			return nil, fmt.Errorf("Failed to filter IDs, %w", err)
-		case i := <-id_ch:
-			filtered = append(filtered, i)
+	for i, id := range ids {
+		if keep[i] {
+			filtered = append(filtered, id)
 		}
 	}
 

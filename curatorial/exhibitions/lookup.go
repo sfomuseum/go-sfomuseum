@@ -7,35 +7,27 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
-	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/sfomuseum/go-sfomuseum/v2/curatorial"
 	"github.com/sfomuseum/go-sfomuseum/v2/curatorial/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/internal/lookup"
 )
 
-var lookup_table *sync.Map
-var lookup_idx int64
-var lookup_mu sync.Mutex
+var embedded lookup.Cache[Exhibition]
 
-var lookup_init sync.Once
-var lookup_init_err error
-
-// ExhibitionsLookupFunc populates the package lookup table when invoked.
+// ExhibitionsLookupFunc populates the lookup table when invoked.
 type ExhibitionsLookupFunc func(context.Context)
 
 // ExhibitionsLookup implements curatorial.Lookup backed by SFO Museum exhibition data.
 type ExhibitionsLookup struct {
+	index lookup.Index[Exhibition]
 	curatorial.Lookup
 }
 
 func init() {
 	ctx := context.Background()
 	curatorial.RegisterLookup(ctx, "exhibitions", NewLookup)
-	lookup_idx = int64(0)
 }
 
 // NewLookup returns a curatorial.Lookup instance backed by SFO Museum exhibition data.
@@ -94,15 +86,23 @@ func NewLookup(ctx context.Context, uri string) (curatorial.Lookup, error) {
 
 	default:
 
-		fs := data.FS
-		fh, err := fs.Open("exhibitions.json")
+		l := &ExhibitionsLookup{}
+		err = embedded.Load(ctx, &l.index, func() error {
+			fs := data.FS
+			fh, err := fs.Open("exhibitions.json")
+
+			if err != nil {
+				return fmt.Errorf("Failed to load local precompiled data, %w", err)
+			}
+
+			return l.index.Build(ctx, NewLookupFuncWithReader(ctx, fh), lookupCodes)
+		})
 
 		if err != nil {
-			return nil, fmt.Errorf("Failed to load local precompiled data, %w", err)
+			return nil, err
 		}
 
-		lookup_func := NewLookupFuncWithReader(ctx, fh)
-		return NewLookupWithLookupFunc(ctx, lookup_func)
+		return l, nil
 	}
 }
 
@@ -117,12 +117,7 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ExhibitionsLo
 	err := json.UnmarshalRead(r, &exhibitions_list)
 
 	if err != nil {
-
-		lookup_func := func(ctx context.Context) {
-			lookup_init_err = err
-		}
-
-		return lookup_func
+		return lookup.Rows[Exhibition](nil, err)
 	}
 
 	return NewLookupFuncWithExhibitions(ctx, exhibitions_list)
@@ -132,44 +127,20 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ExhibitionsLo
 // with exhibitions_list when invoked.
 func NewLookupFuncWithExhibitions(ctx context.Context, exhibitions_list []*Exhibition) ExhibitionsLookupFunc {
 
-	lookup_func := func(ctx context.Context) {
-
-		table := new(sync.Map)
-
-		for _, data := range exhibitions_list {
-
-			select {
-			case <-ctx.Done():
-				lookup_init_err = ctx.Err()
-				return
-			default:
-				// pass
-			}
-
-			appendData(ctx, table, data)
-		}
-
-		lookup_table = table
-	}
-
-	return lookup_func
+	return lookup.Rows(exhibitions_list, nil)
 }
 
-// NewLookupWithLookupFunc returns a curatorial.Lookup instance initialized once using lookup_func.
+// NewLookupWithLookupFunc returns a curatorial.Lookup instance initialized using lookup_func.
 func NewLookupWithLookupFunc(ctx context.Context, lookup_func ExhibitionsLookupFunc) (curatorial.Lookup, error) {
 
-	fn := func() {
-		lookup_func(ctx)
+	l := &ExhibitionsLookup{}
+	err := l.index.Build(ctx, lookup_func, lookupCodes)
+
+	if err != nil {
+		return nil, err
 	}
 
-	lookup_init.Do(fn)
-
-	if lookup_init_err != nil {
-		return nil, lookup_init_err
-	}
-
-	l := ExhibitionsLookup{}
-	return &l, nil
+	return l, nil
 }
 
 // NewLookupFromIterator compiles exhibition data from iterator_sources using iterator_uri
@@ -189,27 +160,16 @@ func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_so
 // Find returns all *Exhibition records matching code, or NotFound if no matching records exist.
 func (l *ExhibitionsLookup) Find(ctx context.Context, code string) ([]any, error) {
 
-	pointers, ok := lookup_table.Load(code)
+	matches := l.index.Find(code)
 
-	if !ok {
+	if len(matches) == 0 {
 		return nil, NotFound{code}
 	}
 
-	candidates := make([]any, 0)
+	candidates := make([]any, len(matches))
 
-	for _, p := range pointers.([]string) {
-
-		if !strings.HasPrefix(p, "pointer:") {
-			return nil, fmt.Errorf("Invalid pointer, %s", p)
-		}
-
-		row, ok := lookup_table.Load(p)
-
-		if !ok {
-			return nil, fmt.Errorf("Invalid pointer, %s", p)
-		}
-
-		candidates = append(candidates, row.(*Exhibition))
+	for i, record := range matches {
+		candidates[i] = record
 	}
 
 	return candidates, nil
@@ -217,15 +177,22 @@ func (l *ExhibitionsLookup) Find(ctx context.Context, code string) ([]any, error
 
 // Append indexes data (expected to be *Exhibition) into the lookup table.
 func (l *ExhibitionsLookup) Append(ctx context.Context, data any) error {
-	return appendData(ctx, lookup_table, data.(*Exhibition))
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	record, ok := data.(*Exhibition)
+
+	if !ok || record == nil {
+		return fmt.Errorf("Expected *Exhibition, got %T", data)
+	}
+
+	l.index.Append(record, lookupCodes(record))
+	return nil
 }
 
-func appendData(ctx context.Context, table *sync.Map, data *Exhibition) error {
-
-	idx := atomic.AddInt64(&lookup_idx, 1)
-
-	pointer := fmt.Sprintf("pointer:%d", idx)
-	table.Store(pointer, data)
+func lookupCodes(data *Exhibition) []string {
 
 	str_wofid := strconv.FormatInt(data.WhosOnFirstId, 10)
 	str_sfomid := strconv.FormatInt(data.SFOMuseumId, 10)
@@ -242,36 +209,5 @@ func appendData(ctx context.Context, table *sync.Map, data *Exhibition) error {
 		possible_codes = append(possible_codes, fmt.Sprintf("sfomuseum_www:exhibition_id=%s", str_wwwid))
 	}
 
-	lookup_mu.Lock()
-	defer lookup_mu.Unlock()
-
-	for _, code := range possible_codes {
-
-		if code == "" {
-			continue
-		}
-
-		pointers := make([]string, 0)
-		has_pointer := false
-
-		others, ok := table.Load(code)
-
-		if ok {
-
-			pointers = others.([]string)
-		}
-
-		if slices.Contains(pointers, pointer) {
-			has_pointer = true
-		}
-
-		if has_pointer {
-			continue
-		}
-
-		pointers = append(pointers, pointer)
-		table.Store(code, pointers)
-	}
-
-	return nil
+	return possible_codes
 }

@@ -15,10 +15,10 @@ architecture.NewLookup(ctx, uri)  ──►  roster.Registry[Lookup]
         └── host == "iterator" ──► Compile*Data (go-whosonfirst/v5/iterate)
         │
         ▼
-sync.Once initializes package-level *sync.Map (pointer indirection)
+Build a typed index or reuse a successful embedded index
         │
         ▼
-Find(ctx, code) ──► resolves pointers ──► sorts by inception/cessation
+Find(ctx, code) ──► includes local additions ──► sorts by inception/cessation
         │
         ▼
 Filter by mz:is_current == 1  OR  edtf/cmp.IsBetween(date, inception, cessation)
@@ -31,9 +31,8 @@ Each concrete lookup package follows the same lifecycle:
    - `iterator`: invokes `CompileGalleriesData` / `CompileGatesData` / `CompileTerminalsData` to scan GeoJSON records with `go-whosonfirst/v5/iterate`, closing each record body immediately via `rec.ReadAllAndClose()`.
    - `github`: fetches the raw JSON with `http.NewRequestWithContext`, checks `StatusCode == http.StatusOK`, and passes `rsp.Body` to `NewLookupFuncWithReader`.
    - default: opens the embedded JSON file from `architecture/data.FS`.
-3. **Indexing** — A `sync.Once` populates a package-level `*sync.Map`. Each record is stored under `"pointer:<id>"`, and every indexed key (WOF ID, name, SFO Museum ID, preferred/variant names, map ID) maps to a `[]string` of pointer keys, guarded by a package-level `sync.Mutex`.
-   - If `ctx` is canceled before indexing finishes, `lookup_init_err` is set to `ctx.Err()` so callers get an error instead of a `nil` table.
-4. **Querying** — `Find(ctx, code)` resolves the pointer keys, sorts matches by `"<inception> - <cessation>"`, and returns `[]any`. The typed helpers (`FindCurrent*`, `Find*ForDate`, `FindAll*ForDate`) cast results and apply current/EDTF filtering.
+3. **Indexing** — Each distinct alias maps directly to matching records. Embedded indexes are cached only after a successful build. Other sources and subsequent `Append` calls are local to the constructed lookup.
+4. **Querying** — `Find(ctx, code)` sorts a copy of the matches by `"<inception> - <cessation>"` and returns `[]any`. The typed helpers (`FindCurrent*`, `Find*ForDate`, `FindAll*ForDate`) cast results and apply current/EDTF filtering.
 
 ## 2. Campus Hierarchy Workflow (`architecture/campus`)
 

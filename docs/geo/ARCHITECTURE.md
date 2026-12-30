@@ -1,6 +1,6 @@
 # Geo Package Architecture
 
-Technical reference for `github.com/sfomuseum/go-sfomuseum/v2/geo` and its subpackages.
+Technical reference for `github.com/sfomuseum/go-sfomuseum/v2/geo` and its subpackages. See [Concepts](CONCEPTS.md) for example records and [How It Works](HOWITWORKS.md) for the order of reads, calculations and writes.
 
 ## Package Map
 
@@ -10,7 +10,7 @@ Technical reference for `github.com/sfomuseum/go-sfomuseum/v2/geo` and its subpa
 | `geo/alt` | Alternate geometry struct, formatting (strips top-level `bbox`), and `MultiPoint` derivation | `WhosOnFirstAltFeature`, `FormatAltFeature`, `DeriveMultiPointGeometry` |
 | `geo/geometry` | Geometry deduplication and concurrent centroid resolution from WOF IDs | `AddPointIfNotExist`, `DeriveMultiPointFromIds`, `DeriveMultiPointFromGeoms` |
 | `geo/github` | Augments `githubapi://` and `githubapi-pr://` writer URIs with commit/PR query parameters | `Action`, `GeoreferenceAction`, `GeotagAction`, `UpdateWriterURIOptions`, `UpdateWriterURI` |
-| `geo/writers` | Dual-writer wrapper (`Writer` + `MultiWriter` with in-memory capture) | `Writers`, `CreateWritersOptions`, `CreateWriters`, `(*Writers).AsFeatureCollection` |
+| `geo/writers` | Destination writers and in-memory capture of principal records | `Writers`, `CreateWritersOptions`, `CreateWriters`, `AsFeatureCollection`, `AsFeatureCollectionWithDefaults`, `Close` |
 | `geo/geotag` | Add/remove geotags and derive combined depiction/subject geometries | `Depiction`, `AddGeotagDepictionOptions`, `AddGeotagDepiction`, `RemoveGeotagDepictionOptions`, `RemoveGeotagDepiction`, `DeriveGeoreferenceCoords`, `DeriveGeometryForDepiction`, `DeriveGeometryForSubject` |
 | `geo/georeference` | Assign/add/remove labeled place references, alt-label normalization, and subject recompilation | `Reference`, `AssignReferencesOptions`, `AssignReferences`, `AddReferences`, `RemoveAllReferences`, `GEOREF_ALT_PREFIX`, `DeriveAltLabel`, `DeriveAltLabelFromReference`, `SkipListItem`, `RecompileGeorefencesForSubjectOptions`, `RecompileGeorefencesForSubject` |
 | `geo/app/geotag/{add,remove}` | CLI and AWS Lambda entry points for geotag operations | `DefaultFlagSet`, `Run`, `RunWithFlagSet` |
@@ -36,7 +36,15 @@ Spawns one goroutine per input ID to load the record via `wof_reader.LoadBytes`.
 2. `properties.lbl:latitude` and `properties.lbl:longitude`
 3. Parsed GeoJSON geometry via `geometry.Geometry(body)`
 
-Worker channels (`done_ch`, `err_ch`, `geom_ch`) are buffered to `len(ids)` so returning on the first worker error cannot leave remaining goroutines blocked on send. `DeriveMultiPointFromGeoms` then collapses the collected geometries into a deduplicated `orb.MultiPoint`.
+`DeriveMultiPointFromGeoms` keeps each point of a `MultiPoint`, takes the planar centroid of other geometries and removes duplicate points. This differs from building a labeled georeference alternate: `AssignReferences` uses `properties.Centroid` for each named place in the reference.
+
+### Concurrent reads and aggregation
+
+[`internal/parallel.Map`](../../internal/parallel/map.go) coordinates reads of images, alternate files and places. Each worker sends one result containing its input position and either a value or an error. Receiving that result also signals completion. The caller can therefore associate a place with the correct reference even when reads finish out of order.
+
+The channel has room for one result per input. Cancellation lets the caller return without leaving workers blocked on delivery. Otherwise the helper waits for all results and joins errors with `errors.Join`. It starts one goroutine per input; it does not limit the number of concurrent reads.
+
+[`aggregate.go`](../../geo/georeference/aggregate.go) handles the shared place data. It reads labeled references from depiction properties, loads place records, merges `wof:hierarchy` entries and produces a sorted, deduplicated list of direct and ancestor IDs excluding Earth. Both depiction assignment and subject recompilation use this logic.
 
 ### `geo/alt.FormatAltFeature`
 
@@ -48,7 +56,7 @@ Normalizes labels using two compiled regexes:
 - `[^a-z0-9]` → `_` (after `strings.ToLower`)
 - `__{1,}` → `_`
 
-`DeriveAltLabelFromReference` uses `r.AltLabel` if set, otherwise `DeriveAltLabel(r.Label)`, and prepends `GEOREF_ALT_PREFIX` (`"georef_"`) if not already present.
+`DeriveAltLabelFromReference` uses `r.AltLabel` if set, otherwise `DeriveAltLabel(r.Label)`, and prepends `GEOREF_ALT_PREFIX` (`"georef_"`) if not already present. Assignment rejects duplicate property labels and duplicate final alternate labels before writing.
 
 ### `geo/github.UpdateWriterURI`
 
@@ -65,25 +73,50 @@ Other schemes (e.g., `repo://`, `null://`, `stdout://`) are returned unchanged.
 
 - `features[0]` — updated subject feature
 - `features[1]` — updated depiction feature
-- `features[2..]` — appended by callers (e.g., alternate geometry features)
+- `features[2]` — the field of view, appended by `AddGeotagDepiction` only
+
+`AsFeatureCollectionWithDefaults` uses the supplied record body when its buffer is empty because the record was unchanged. It does not re-read the destination.
 
 ### `geo/geotag` Geometry Fallback
 
-Both `DeriveGeometryForDepiction` and `DeriveGeometryForSubject` call `DeriveGeoreferenceCoords` first (`properties.georef:depictions`), append any unique camera point(s) (`geotag:camera_latitude`/`longitude`), and return:
+Both `DeriveGeometryForDepiction` and `DeriveGeometryForSubject` resolve places from `georef:depicted` (labeled `wof:depicts` arrays on images, a label-to-IDs map on subjects). `georef:depictions` contains image IDs, not place IDs. The helpers append any remaining unique camera points and return:
 - `nil` when 0 coordinates remain
 - `orb.Point` when 1 coordinate remains
 - `orb.MultiPoint` when 2+ coordinates remain
 
-## Property Contracts & Known Discrepancies
+## Reader and Writer Contracts
 
-1. **Reader/writer URI fields** — `AddGeotagDepictionOptions`, `RemoveGeotagDepictionOptions`, and `AssignReferencesOptions` accept `*URI` strings for writers rather than pre-built `writer.Writer` instances because `geo/github.UpdateWriterURI` mutates the URI before constructing the writer and `go-writer/v3` cloning is pending.
-2. **Hardcoded image list in recompilation** — `RecompileGeorefencesForSubject` discovers a subject's depictions via `properties.millsfield:images`, coupling it to the SFO Museum schema.
+| Input | What it supplies |
+| --- | --- |
+| `DepictionReader` | Principal image records and their alternate files |
+| `SubjectReader` | Parent object records; standalone recompilation takes the subject bytes directly |
+| `WhosOnFirstReader` | Camera and target parents, named places and their hierarchies |
+| `SFOMuseumReader` | The default feature identified by `DefaultGeometryFeatureId` for georeference operations |
+| `SkipList` | Replacement geometry and labeled references keyed by image ID, not place ID |
 
-## Testing Notes
+The geotag removal path takes `DefaultGeometry` directly. Writer options take URIs so `geo/github` can add operation-specific metadata before constructing the writers.
 
-| Package | Test File(s) | Coverage |
-| --- | --- | --- |
-| `geo/alt` | `alt_test.go` | Alternate feature formatting |
-| `geo/geometry` | `geometry_test.go` | `AddPointIfNotExist`, `DeriveMultiPointFromIds` error return without blocking |
-| `geo/georeference` | `alt_test.go`, `assign_test.go` | Alt label derivation and reference assignment |
-| `geo/geotag` | `add_test.go`, `geotag_test.go` | Fixture-based `AddGeotagDepiction`, offline regression test ensuring `geotag:whosonfirst_camera` and `geotag:whosonfirst_target` stay separate |
+## Testing
+
+From the repository root, run the package tests with Go's race detector:
+
+```sh
+go test -mod=vendor -race ./geo/...
+```
+
+The tests use repository fixtures, in-memory readers and `null://` destinations. The writer buffers let tests inspect the returned GeoJSON without publishing records. The most useful checks compare the contents of **both** principal records, not just whether an edit returned an error.
+
+| Test | What it checks |
+| --- | --- |
+| `geotag/TestGeotagDepiction`, `TestUpdateDepiction` | A fixture can be decoded and encoded, and adding a geotag returns three features with the expected subject and image links. |
+| `geotag/TestAddGeotagDepictionPreservesCameraAndTarget` | The test feeds the output of an addition into removal, including the field-of-view file. It checks camera and target IDs separately and compares coordinates before and after removal. The sibling camera and referenced places must survive. |
+| `geotag/TestRemoveGeotagPreservesSiblingAndPlaces` | Removing one camera leaves the other image's ID, camera, target and ancestors on the subject. The edited image retains its referenced place but loses its camera latitude. |
+| `georeference/TestAssignReferences` | An edit with two retained alternates and a sibling image completes with all expected coordinates, the retained `via` association and the deduplicated ancestor IDs. |
+| `georeference/TestRemoveLastReference` | Both records receive the default coordinates and two hierarchy entries. The subject's list of georeferenced images is empty. |
+| `georeference/TestDeriveAltLabel`, `TestReferenceCollisions` | Label normalization produces the expected filenames. Both derived and explicitly supplied duplicate alternate labels are rejected. |
+| `geometry/TestAddPointIfNotExist` | Repeated coordinates contribute only one point. |
+| `geometry/TestDeriveMultiPointFromIdsErrorReturnsPromptly`, `georeference/TestRecompileGeorefencesForSubjectErrorReturnsPromptly` | Failing readers produce an error within two seconds rather than leaving the caller waiting for workers. |
+| `writers/TestCreateWritersAsFeatureCollectionAndClose` | Both principal writes can be collected into a two-feature response and the writers close successfully. |
+| `alt/TestFormatAltFeature` | The fixture can be decoded, formatted and parsed again. A difference from the expected JSON is logged, not treated as a test failure. |
+
+The race detector checks for conflicting memory access during these runs. It does not tell you whether a coordinate was dropped, a reference was assigned to the wrong image or an operation stopped making progress. The explicit record comparisons and time limits check those behaviors. The local tests do not exercise remote publication or simultaneous edits by separate clients.

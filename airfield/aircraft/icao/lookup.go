@@ -3,41 +3,32 @@ package icao
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
 	_ "log"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/sfomuseum/go-sfomuseum/v2/airfield/aircraft"
 	"github.com/sfomuseum/go-sfomuseum/v2/airfield/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/internal/lookup"
 )
 
-var lookup_table *sync.Map
-var lookup_idx int64
-var lookup_mu sync.Mutex
+var embedded lookup.Cache[Aircraft]
 
-var lookup_init sync.Once
-var lookup_init_err error
-
-// ICAOLookupFunc populates the package lookup table when invoked.
+// ICAOLookupFunc populates the lookup table when invoked.
 type ICAOLookupFunc func(context.Context)
 
 // ICAOLookup implements aircraft.AircraftLookup backed by ICAO aircraft data.
 type ICAOLookup struct {
+	index lookup.Index[Aircraft]
 	aircraft.AircraftLookup
 }
 
 func init() {
 	ctx := context.Background()
 	aircraft.RegisterAircraftLookup(ctx, "icao", NewICAOLookup)
-
-	lookup_idx = int64(0)
 }
 
 // NewICAOLookup returns an aircraft.AircraftLookup instance backed by ICAO aircraft data.
@@ -59,7 +50,7 @@ func NewICAOLookup(ctx context.Context, uri string) (aircraft.AircraftLookup, er
 
 	switch u.Host {
 	case "icao":
-		source = u.Path
+		source = strings.TrimPrefix(u.Path, "/")
 	default:
 		source = u.Host
 	}
@@ -90,15 +81,23 @@ func NewICAOLookup(ctx context.Context, uri string) (aircraft.AircraftLookup, er
 
 	default:
 
-		fs := data.FS
-		fh, err := fs.Open(DATA_JSON)
+		l := &ICAOLookup{}
+		err = embedded.Load(ctx, &l.index, func() error {
+			fs := data.FS
+			fh, err := fs.Open(DATA_JSON)
+
+			if err != nil {
+				return fmt.Errorf("Failed to load local precompiled data, %w", err)
+			}
+
+			return l.index.Build(ctx, NewICAOLookupFuncWithReader(ctx, fh), lookupCodes)
+		})
 
 		if err != nil {
-			return nil, fmt.Errorf("Failed to load local precompiled data, %w", err)
+			return nil, err
 		}
 
-		lookup_func := NewICAOLookupFuncWithReader(ctx, fh)
-		return NewICAOLookupWithLookupFunc(ctx, lookup_func)
+		return l, nil
 	}
 }
 
@@ -114,74 +113,39 @@ func NewICAOLookupFuncWithReader(ctx context.Context, r io.ReadCloser) ICAOLooku
 
 		err := json.UnmarshalRead(r, &aircraft)
 
-		if err != nil {
-			lookup_init_err = err
-			return
-		}
-
-		table := new(sync.Map)
-
-		for _, data := range aircraft {
-
-			select {
-			case <-ctx.Done():
-				lookup_init_err = ctx.Err()
-				return
-			default:
-				// pass
-			}
-
-			appendData(ctx, table, data)
-		}
-
-		lookup_table = table
+		lookup.Rows(aircraft, err)(ctx)
 	}
 
 	return lookup_func
 }
 
-// NewICAOLookupWithLookupFunc returns an aircraft.AircraftLookup instance initialized once using lookup_func.
+// NewICAOLookupWithLookupFunc returns an aircraft.AircraftLookup instance initialized using lookup_func.
 func NewICAOLookupWithLookupFunc(ctx context.Context, lookup_func ICAOLookupFunc) (aircraft.AircraftLookup, error) {
 
-	fn := func() {
-		lookup_func(ctx)
+	l := &ICAOLookup{}
+	err := l.index.Build(ctx, lookup_func, lookupCodes)
+
+	if err != nil {
+		return nil, err
 	}
 
-	lookup_init.Do(fn)
-
-	if lookup_init_err != nil {
-		return nil, lookup_init_err
-	}
-
-	l := ICAOLookup{}
-	return &l, nil
+	return l, nil
 }
 
 // Find returns all *Aircraft records matching code (designator or manufacturer code),
 // or aircraft.NotFound if no matching records exist.
 func (l *ICAOLookup) Find(ctx context.Context, code string) ([]any, error) {
 
-	pointers, ok := lookup_table.Load(code)
+	matches := l.index.Find(code)
 
-	if !ok {
+	if len(matches) == 0 {
 		return nil, aircraft.NotFound{code}
 	}
 
-	aircraft := make([]any, 0)
+	aircraft := make([]any, len(matches))
 
-	for _, p := range pointers.([]string) {
-
-		if !strings.HasPrefix(p, "pointer:") {
-			return nil, errors.New("Invalid pointer")
-		}
-
-		row, ok := lookup_table.Load(p)
-
-		if !ok {
-			return nil, errors.New("Invalid pointer")
-		}
-
-		aircraft = append(aircraft, row.(*Aircraft))
+	for i, record := range matches {
+		aircraft[i] = record
 	}
 
 	return aircraft, nil
@@ -189,51 +153,27 @@ func (l *ICAOLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 // Append indexes data (expected to be *Aircraft) into the lookup table.
 func (l *ICAOLookup) Append(ctx context.Context, data any) error {
-	return appendData(ctx, lookup_table, data.(*Aircraft))
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	record, ok := data.(*Aircraft)
+
+	if !ok || record == nil {
+		return fmt.Errorf("Expected *Aircraft, got %T", data)
+	}
+
+	l.index.Append(record, lookupCodes(record))
+	return nil
 }
 
-func appendData(ctx context.Context, table *sync.Map, data *Aircraft) error {
-
-	idx := atomic.AddInt64(&lookup_idx, 1)
-
-	pointer := fmt.Sprintf("pointer:%d", idx)
-	table.Store(pointer, data)
+func lookupCodes(data *Aircraft) []string {
 
 	possible_codes := []string{
 		data.Designator,
 		data.ManufacturerCode,
 	}
 
-	lookup_mu.Lock()
-	defer lookup_mu.Unlock()
-
-	for _, code := range possible_codes {
-
-		if code == "" {
-			continue
-		}
-
-		pointers := make([]string, 0)
-		has_pointer := false
-
-		others, ok := table.Load(code)
-
-		if ok {
-
-			pointers = others.([]string)
-		}
-
-		if slices.Contains(pointers, pointer) {
-			has_pointer = true
-		}
-
-		if has_pointer {
-			continue
-		}
-
-		pointers = append(pointers, pointer)
-		table.Store(code, pointers)
-	}
-
-	return nil
+	return possible_codes
 }

@@ -26,7 +26,7 @@ Technical reference for `github.com/sfomuseum/go-sfomuseum/v2/architecture` and 
 
 ## Indexed Keys by Lookup Package
 
-| Package | Keys indexed in `appendData` |
+| Package | Keys indexed in `lookupCodes` |
 | --- | --- |
 | `galleries` | `wof:id`, `sfomuseum:id`, `map_id` (if non-empty) |
 | `gates` | `wof:name`, `wof:id` |
@@ -36,10 +36,9 @@ All three lookup files use `encoding/json/v2` with `jsontext.NewDecoder` + `json
 
 ## Concurrency & Initialization
 
-- Each lookup package keeps package-level `lookup_table *sync.Map`, `lookup_idx int64`, `lookup_mu sync.Mutex`, `lookup_init sync.Once`, and `lookup_init_err error`.
-- `appendData` acquires `lookup_mu` around the slice read-modify-write loop to prevent data races under concurrent `Append`.
-- Cancellation during initialization sets `lookup_init_err = ctx.Err()` before returning, preventing a poisoned `sync.Once` with a `nil` table.
-- Because of `sync.Once`, the first `NewLookup` call in a process determines the active table for subsequent calls in that package.
+- Each lookup indexes codes directly to typed records. There are no reserved pointer keys.
+- Only successful embedded indexes are cached. Cancellation or a decoding error does not prevent retrying. Reader, GitHub and iterator sources build independent indexes.
+- Each instance protects its own additions with a mutex. `Find` returns a separate slice for sorting; treat the underlying records as read-only.
 
 ## SQLite Queries in `architecture/campus`
 

@@ -49,10 +49,6 @@ func TestFlySFOLookupCancelReturnsError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	lookup_init = sync.Once{}
-	lookup_init_err = nil
-	lookup_table = nil
-
 	list := []*Airline{
 		{WhosOnFirstId: 1, IATACode: "TST", ICAOCode: "TSTA"},
 	}
@@ -68,10 +64,6 @@ func TestFlySFOLookupCancelReturnsError(t *testing.T) {
 func TestFlySFOLookupConcurrentAppendAndFind(t *testing.T) {
 
 	ctx := context.Background()
-
-	lookup_init = sync.Once{}
-	lookup_init_err = nil
-	lookup_table = new(sync.Map)
 
 	lu := &FlySFOLookup{}
 

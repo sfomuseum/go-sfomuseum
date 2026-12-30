@@ -8,40 +8,31 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
-	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/sfomuseum/go-sfomuseum/v2/architecture"
 	"github.com/sfomuseum/go-sfomuseum/v2/architecture/data"
+	"github.com/sfomuseum/go-sfomuseum/v2/internal/lookup"
 )
 
 // DATA_JSON is the filename of the embedded precompiled galleries JSON data file.
 const DATA_JSON string = "galleries.json"
 
-var lookup_table *sync.Map
-var lookup_idx int64
-var lookup_mu sync.Mutex
+var embedded lookup.Cache[Gallery]
 
-var lookup_init sync.Once
-var lookup_init_err error
-
-// GalleriesLookupFunc populates the package lookup table when invoked.
+// GalleriesLookupFunc populates the lookup table when invoked.
 type GalleriesLookupFunc func(context.Context)
 
 // GalleriesLookup implements architecture.Lookup backed by SFO Museum gallery data.
 type GalleriesLookup struct {
+	index lookup.Index[Gallery]
 	architecture.Lookup
 }
 
 func init() {
 	ctx := context.Background()
 	architecture.RegisterLookup(ctx, "galleries", NewLookup)
-
-	lookup_idx = int64(0)
 }
 
 // NewLookup returns an architecture.Lookup instance backed by SFO Museum gallery data.
@@ -100,15 +91,23 @@ func NewLookup(ctx context.Context, uri string) (architecture.Lookup, error) {
 
 	default:
 
-		fs := data.FS
-		fh, err := fs.Open(DATA_JSON)
+		l := &GalleriesLookup{}
+		err = embedded.Load(ctx, &l.index, func() error {
+			fs := data.FS
+			fh, err := fs.Open(DATA_JSON)
+
+			if err != nil {
+				return fmt.Errorf("Failed to load local precompiled data, %w", err)
+			}
+
+			return l.index.Build(ctx, NewLookupFuncWithReader(ctx, fh), lookupCodes)
+		})
 
 		if err != nil {
-			return nil, fmt.Errorf("Failed to load local precompiled data, %w", err)
+			return nil, err
 		}
 
-		lookup_func := NewLookupFuncWithReader(ctx, fh)
-		return NewLookupWithLookupFunc(ctx, lookup_func)
+		return l, nil
 	}
 }
 
@@ -124,12 +123,7 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GalleriesLook
 	err := json.UnmarshalDecode(dec, &galleries_list)
 
 	if err != nil {
-
-		lookup_func := func(ctx context.Context) {
-			lookup_init_err = err
-		}
-
-		return lookup_func
+		return lookup.Rows[Gallery](nil, err)
 	}
 
 	return NewLookupFuncWithGalleries(ctx, galleries_list)
@@ -139,44 +133,20 @@ func NewLookupFuncWithReader(ctx context.Context, r io.ReadCloser) GalleriesLook
 // with galleries_list when invoked.
 func NewLookupFuncWithGalleries(ctx context.Context, galleries_list []*Gallery) GalleriesLookupFunc {
 
-	lookup_func := func(ctx context.Context) {
-
-		table := new(sync.Map)
-
-		for _, data := range galleries_list {
-
-			select {
-			case <-ctx.Done():
-				lookup_init_err = ctx.Err()
-				return
-			default:
-				// pass
-			}
-
-			appendData(ctx, table, data)
-		}
-
-		lookup_table = table
-	}
-
-	return lookup_func
+	return lookup.Rows(galleries_list, nil)
 }
 
-// NewLookupWithLookupFunc returns an architecture.Lookup instance initialized once using lookup_func.
+// NewLookupWithLookupFunc returns an architecture.Lookup instance initialized using lookup_func.
 func NewLookupWithLookupFunc(ctx context.Context, lookup_func GalleriesLookupFunc) (architecture.Lookup, error) {
 
-	fn := func() {
-		lookup_func(ctx)
+	l := &GalleriesLookup{}
+	err := l.index.Build(ctx, lookup_func, lookupCodes)
+
+	if err != nil {
+		return nil, err
 	}
 
-	lookup_init.Do(fn)
-
-	if lookup_init_err != nil {
-		return nil, lookup_init_err
-	}
-
-	l := GalleriesLookup{}
-	return &l, nil
+	return l, nil
 }
 
 // NewLookupFromIterator compiles gallery data from iterator_sources using iterator_uri
@@ -196,27 +166,10 @@ func NewLookupFromIterator(ctx context.Context, iterator_uri string, iterator_so
 // Find returns all *Gallery records matching code, sorted by inception and cessation dates.
 func (l *GalleriesLookup) Find(ctx context.Context, code string) ([]any, error) {
 
-	pointers, ok := lookup_table.Load(code)
+	galleries := l.index.Find(code)
 
-	if !ok {
+	if len(galleries) == 0 {
 		return nil, fmt.Errorf("Code '%s' not found", code)
-	}
-
-	galleries := make([]*Gallery, 0)
-
-	for _, p := range pointers.([]string) {
-
-		if !strings.HasPrefix(p, "pointer:") {
-			return nil, fmt.Errorf("Invalid pointer '%s'", p)
-		}
-
-		row, ok := lookup_table.Load(p)
-
-		if !ok {
-			return nil, fmt.Errorf("Invalid pointer '%s'", p)
-		}
-
-		galleries = append(galleries, row.(*Gallery))
 	}
 
 	sort.Slice(galleries, func(i, j int) bool {
@@ -244,15 +197,22 @@ func (l *GalleriesLookup) Find(ctx context.Context, code string) ([]any, error) 
 
 // Append indexes data (expected to be *Gallery) into the lookup table.
 func (l *GalleriesLookup) Append(ctx context.Context, data any) error {
-	return appendData(ctx, lookup_table, data.(*Gallery))
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	record, ok := data.(*Gallery)
+
+	if !ok || record == nil {
+		return fmt.Errorf("Expected *Gallery, got %T", data)
+	}
+
+	l.index.Append(record, lookupCodes(record))
+	return nil
 }
 
-func appendData(ctx context.Context, table *sync.Map, data *Gallery) error {
-
-	idx := atomic.AddInt64(&lookup_idx, 1)
-
-	pointer := fmt.Sprintf("pointer:%d", idx)
-	table.Store(pointer, data)
+func lookupCodes(data *Gallery) []string {
 
 	str_wofid := strconv.FormatInt(data.WhosOnFirstId, 10)
 	str_sfomid := strconv.FormatInt(data.SFOMuseumId, 10)
@@ -266,36 +226,5 @@ func appendData(ctx context.Context, table *sync.Map, data *Gallery) error {
 		possible_codes = append(possible_codes, data.MapId)
 	}
 
-	lookup_mu.Lock()
-	defer lookup_mu.Unlock()
-
-	for _, code := range possible_codes {
-
-		if code == "" {
-			continue
-		}
-
-		pointers := make([]string, 0)
-		has_pointer := false
-
-		others, ok := table.Load(code)
-
-		if ok {
-
-			pointers = others.([]string)
-		}
-
-		if slices.Contains(pointers, pointer) {
-			has_pointer = true
-		}
-
-		if has_pointer {
-			continue
-		}
-
-		pointers = append(pointers, pointer)
-		table.Store(code, pointers)
-	}
-
-	return nil
+	return possible_codes
 }

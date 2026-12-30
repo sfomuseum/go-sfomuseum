@@ -230,6 +230,7 @@ func TestAddGeotagDepictionPreservesCameraAndTarget(t *testing.T) {
 					"wof:id": 1001,
 					"wof:parent_id": 500,
 					"wof:name": "Depiction 1",
+					"georef:depicted": [{"georef:label":"from","wof:depicts":[400,401]}],
 					"wof:placetype": "custom",
 					"wof:repo": "sfomuseum-data-test",
 					"wof:country": "US",
@@ -265,6 +266,8 @@ func TestAddGeotagDepictionPreservesCameraAndTarget(t *testing.T) {
 					"wof:id": 500,
 					"wof:parent_id": 10,
 					"wof:name": "Subject",
+					"georef:depictions": [1001],
+					"georef:depicted": {"from":[400,401]},
 					"wof:placetype": "custom",
 					"wof:repo": "sfomuseum-data-test",
 					"wof:country": "US",
@@ -278,6 +281,8 @@ func TestAddGeotagDepictionPreservesCameraAndTarget(t *testing.T) {
 
 	wof_r := &memReader{
 		records: map[string][]byte{
+			"400/400.geojson": []byte(`{"geometry":{"type":"Point","coordinates":[1,2]}}`),
+			"401/401.geojson": []byte(`{"geometry":{"type":"MultiPoint","coordinates":[[3,4],[1,2]]}}`),
 			"200/200.geojson": []byte(`{
 				"type": "Feature",
 				"properties": {
@@ -319,6 +324,14 @@ func TestAddGeotagDepictionPreservesCameraAndTarget(t *testing.T) {
 
 	subject_rsp := gjson.GetBytes(body, "features.0")
 
+	if subject_rsp.Get("geometry.coordinates").Raw != "[[1,2],[3,4],[-122.39,37.615],[-122.391,37.617]]" {
+		t.Fatalf("Incorrect subject geometry: %s", subject_rsp)
+	}
+
+	if gjson.GetBytes(body, "features.1.geometry.coordinates").Raw != "[[1,2],[3,4],[-122.39,37.615]]" {
+		t.Fatalf("Incorrect depiction geometry: %s", body)
+	}
+
 	cameras := make([]int64, 0)
 
 	for _, r := range subject_rsp.Get("properties.geotag:whosonfirst_camera").Array() {
@@ -341,5 +354,26 @@ func TestAddGeotagDepictionPreservesCameraAndTarget(t *testing.T) {
 
 	if !slices.Contains(targets, 300) || !slices.Contains(targets, 301) {
 		t.Fatalf("Expected target IDs [300 301], got %v", targets)
+	}
+
+	subject_r.records["500/500.geojson"] = []byte(subject_rsp.Raw)
+	depiction_r.records["100/1/1001.geojson"] = []byte(gjson.GetBytes(body, "features.1").Raw)
+	depiction_r.records["100/1/1001-alt-geotag-fov.geojson"] = []byte(gjson.GetBytes(body, "features.2").Raw)
+
+	removed, err := RemoveGeotagDepiction(ctx, &RemoveGeotagDepictionOptions{
+		DepictionReader:    depiction_r,
+		SubjectReader:      subject_r,
+		WhosOnFirstReader:  wof_r,
+		DepictionWriterURI: "null://",
+		SubjectWriterURI:   "null://",
+	}, update)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if gjson.GetBytes(removed, "features.0.geometry.coordinates").Raw != "[[1,2],[3,4],[-122.391,37.617]]" ||
+		gjson.GetBytes(removed, "features.1.geometry.coordinates").Raw != "[[1,2],[3,4]]" {
+		t.Fatalf("Removing the camera changed other coordinates: %s", removed)
 	}
 }

@@ -6,37 +6,29 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/sfomuseum/go-sfomuseum/v2/airfield/flights"
+	"github.com/sfomuseum/go-sfomuseum/v2/internal/lookup"
 	"github.com/tidwall/gjson"
 	"github.com/whosonfirst/go-whosonfirst/v5/iterate"
 	"github.com/whosonfirst/go-whosonfirst/v5/uri"
 )
 
-var lookup_table *sync.Map
-var lookup_idx int64
-var lookup_mu sync.Mutex
-
-var lookup_init sync.Once
-var lookup_init_err error
-
-// FlightsLookupFunc populates the package lookup table when invoked.
+// FlightsLookupFunc populates the lookup table when invoked.
 type FlightsLookupFunc func(context.Context)
 
 // FlightsLookup implements flights.FlightsLookup for locating existing (WOF) flight records.
 type FlightsLookup struct {
+	index lookup.Index[Flight]
 	flights.FlightsLookup
 }
 
 func init() {
 	ctx := context.Background()
 	flights.RegisterFlightsLookup(ctx, "sfomuseum", NewSFOMuseumLookup)
-	lookup_idx = int64(0)
 }
 
 // NewSFOMuseumLookup returns a flights.FlightsLookup instance backed by SFO Museum flight data.
@@ -57,7 +49,7 @@ func NewSFOMuseumLookup(ctx context.Context, uri string) (flights.FlightsLookup,
 
 	switch u.Host {
 	case "sfomuseum":
-		source = u.Path
+		source = strings.TrimPrefix(u.Path, "/")
 	default:
 		source = u.Host
 	}
@@ -89,12 +81,7 @@ func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) Flig
 	err := json.UnmarshalRead(r, &flights_list)
 
 	if err != nil {
-
-		lookup_func := func(ctx context.Context) {
-			lookup_init_err = err
-		}
-
-		return lookup_func
+		return lookup.Rows[Flight](nil, err)
 	}
 
 	return NewSFOMuseumLookupFuncWithFlights(ctx, flights_list)
@@ -104,44 +91,20 @@ func NewSFOMuseumLookupFuncWithReader(ctx context.Context, r io.ReadCloser) Flig
 // with flights_list when invoked.
 func NewSFOMuseumLookupFuncWithFlights(ctx context.Context, flights_list []*Flight) FlightsLookupFunc {
 
-	lookup_func := func(ctx context.Context) {
-
-		table := new(sync.Map)
-
-		for _, data := range flights_list {
-
-			select {
-			case <-ctx.Done():
-				lookup_init_err = ctx.Err()
-				return
-			default:
-				// pass
-			}
-
-			appendData(ctx, table, data)
-		}
-
-		lookup_table = table
-	}
-
-	return lookup_func
+	return lookup.Rows(flights_list, nil)
 }
 
-// NewSFOMuseumLookupWithLookupFunc returns a flights.FlightsLookup instance initialized once using lookup_func.
+// NewSFOMuseumLookupWithLookupFunc returns a flights.FlightsLookup instance initialized using lookup_func.
 func NewSFOMuseumLookupWithLookupFunc(ctx context.Context, lookup_func FlightsLookupFunc) (flights.FlightsLookup, error) {
 
-	fn := func() {
-		lookup_func(ctx)
+	l := &FlightsLookup{}
+	err := l.index.Build(ctx, lookup_func, lookupCodes)
+
+	if err != nil {
+		return nil, err
 	}
 
-	lookup_init.Do(fn)
-
-	if lookup_init_err != nil {
-		return nil, lookup_init_err
-	}
-
-	l := FlightsLookup{}
-	return &l, nil
+	return l, nil
 }
 
 // NewSFOMuseumLookupFromIterator compiles flight data from iterator_sources using iterator_uri
@@ -161,27 +124,16 @@ func NewSFOMuseumLookupFromIterator(ctx context.Context, iterator_uri string, it
 // Find returns all *Flight records matching code, or flights.NotFound if no matching records exist.
 func (l *FlightsLookup) Find(ctx context.Context, code string) ([]any, error) {
 
-	pointers, ok := lookup_table.Load(code)
+	matches := l.index.Find(code)
 
-	if !ok {
+	if len(matches) == 0 {
 		return nil, flights.NotFound{code}
 	}
 
-	flights_list := make([]any, 0)
+	flights_list := make([]any, len(matches))
 
-	for _, p := range pointers.([]string) {
-
-		if !strings.HasPrefix(p, "pointer:") {
-			return nil, fmt.Errorf("Invalid pointer '%s'", p)
-		}
-
-		row, ok := lookup_table.Load(p)
-
-		if !ok {
-			return nil, fmt.Errorf("Invalid pointer '%s'", p)
-		}
-
-		flights_list = append(flights_list, row.(*Flight))
+	for i, record := range matches {
+		flights_list[i] = record
 	}
 
 	return flights_list, nil
@@ -189,15 +141,22 @@ func (l *FlightsLookup) Find(ctx context.Context, code string) ([]any, error) {
 
 // Append indexes data (expected to be *Flight) into the lookup table.
 func (l *FlightsLookup) Append(ctx context.Context, data any) error {
-	return appendData(ctx, lookup_table, data.(*Flight))
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	record, ok := data.(*Flight)
+
+	if !ok || record == nil {
+		return fmt.Errorf("Expected *Flight, got %T", data)
+	}
+
+	l.index.Append(record, lookupCodes(record))
+	return nil
 }
 
-func appendData(ctx context.Context, table *sync.Map, data *Flight) error {
-
-	idx := atomic.AddInt64(&lookup_idx, 1)
-
-	pointer := fmt.Sprintf("pointer:%d", idx)
-	table.Store(pointer, data)
+func lookupCodes(data *Flight) []string {
 
 	str_wofid := strconv.FormatInt(data.WhosOnFirstId, 10)
 	str_sfomid := data.SFOMuseumFlightId
@@ -207,38 +166,7 @@ func appendData(ctx context.Context, table *sync.Map, data *Flight) error {
 		str_sfomid,
 	}
 
-	lookup_mu.Lock()
-	defer lookup_mu.Unlock()
-
-	for _, code := range possible_codes {
-
-		if code == "" {
-			continue
-		}
-
-		pointers := make([]string, 0)
-		has_pointer := false
-
-		others, ok := table.Load(code)
-
-		if ok {
-
-			pointers = others.([]string)
-		}
-
-		if slices.Contains(pointers, pointer) {
-			has_pointer = true
-		}
-
-		if has_pointer {
-			continue
-		}
-
-		pointers = append(pointers, pointer)
-		table.Store(code, pointers)
-	}
-
-	return nil
+	return possible_codes
 }
 
 // CompileFlightsData generates a list of Flight records to be used as source data for a FlightsLookup instance.
