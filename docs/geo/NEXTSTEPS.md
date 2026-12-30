@@ -104,6 +104,16 @@ The geographic calculations should not need repository names, filename conventio
 
 An institution that can supply the observations for an object and save the results might need only one new command. An archive working from spreadsheets might also need help importing, checking and publishing its data. Neither should have to build a geographic search service.
 
+The first question to ask is **what can the institution already do?** The three institutions above have different answers:
+
+| Institution | What it already does | What it needs from `geo` |
+| --- | --- | --- |
+| Historical society | Queries all the photographs in an album and can save an edit in a transaction. | Calculate the consequences of an edit before committing it. No second copy of the membership list is needed. |
+| Museum with a hosted catalog | Retrieves an object and its scans but cannot update them. | Keep observations outside the catalog and join the results to the website by accession number. |
+| Archive | Receives periodic exports and edits a spreadsheet. | Check the joins, report discrepancies and produce repeatable exports without requiring staff to write a program. |
+
+The difference is not the geography. All three need to answer questions such as “Does any other image still refer to this place?” The difference is who can assemble the evidence for the calculation and who can act on the result.
+
 ### What already exists?
 
 This repository has `sfom-geotag-build-update` to prepare an edit, `sfom-geotag-add` and `sfom-geotag-remove` to edit camera information, and `sfom-georef-add` and `sfom-georef-remove` to edit place references. `sfom-georef-recompile-subject` rebuilds subject summaries. Keep those commands for existing users. Reuse the calculations behind them rather than asking another institution to manufacture WOF collection records to run them.
@@ -120,6 +130,18 @@ For the places themselves, start with the [spatial tools in `go-whosonfirst`](ht
 
 For `IMG-002`, a point-in-polygon query at the camera could put the photograph in Honolulu. It could never tell us that the postcard shows Oakland. That association comes from the cataloguer. Conversely, given the WOF ID for Oakland, there is no need to run a point-in-polygon query to retrieve its record.
 
+“Parent” also means two different things here. Moving `IMG-002` to another album changes its parent in the catalog. Correcting the camera coordinates might change the geographic parent returned by `wof pip`. Neither change implies the other. In particular, running `wof repip` on an image is not a substitute for asking the catalog which album owns it.
+
+#### Choosing a place by name
+
+Suppose a catalog entry says only “Oakland”. A search might return several localities, a neighborhood and a cemetery. A cataloguer might use a postmark, a state name on the reverse of the card or the date of publication to choose between them. Store the chosen WOF ID with the relationship, not the position of the result in a search listing. If the evidence is insufficient, leave the entry for review rather than silently choosing the first result.
+
+That is the work a proposed `geo resolve-place` interface would help with. Before writing one, try the Spelunker web interface. If it meets the cataloguer's needs, the only integration required might be a field in the cataloguing application for the selected ID. A spatial query takes a geometry, not a name, so installing a point-in-polygon server alone would not address this use case.
+
+For historical collections, a modern boundary is not necessarily evidence of the boundary at the time a photograph was taken. WOF spatial queries can filter by dates and record status. The [hierarchy resolver](https://github.com/whosonfirst/go-whosonfirst/blob/main/docs/SPATIAL.md#hierarchy-resolvers) normally excludes deprecated, superseded and non-current candidates. An institution should decide which records are appropriate for its question and record the cataloguer's choice separately from a suggested match.
+
+#### Working locally or sharing a place index
+
 An institution that needs local boundary queries could build a SQLite index with the upstream `wof` command. For example, given a checkout of the US administrative data:
 
 ```sh
@@ -132,6 +154,25 @@ wof pip -spatial-database-uri 'sqlite://sqlite?dsn=places.db' \
 ```
 
 `places.db` indexes WOF places, not the society's albums or observations. It can be rebuilt without losing the cataloguer's work. A Go application could query the index directly, or several applications could share `wof-spatial-http-server`. An institution that only looks up known IDs could skip the spatial index altogether. Check the available [WOF database options](https://github.com/whosonfirst/go-whosonfirst/blob/main/docs/DATABASES.md) before writing a separate place cache.
+
+For example, a developer could start the upstream server with the same index and ask which boundaries contain the point:
+
+```sh
+wof-spatial-http-server -spatial-database-uri 'sqlite://sqlite?dsn=places.db'
+```
+
+From another terminal:
+
+```sh
+curl -s http://localhost:8080/api/point-in-polygon \
+    -d '{"geometry":{"type":"Point","coordinates":[-157.8583,21.3069]}}'
+```
+
+The response lists matching places. The cataloguing application still has to decide which matches to display and whether to save one. The HTTP server also supports intersections. The upstream gRPC service is an alternative for point-in-polygon requests, but does not provide intersections.
+
+For a small set of boundaries, an application could load the in-memory `rtree://` index at startup. SQLite avoids repeating that work each time. Read-only PMTiles can be useful for querying a large area without installing a local database of every place. Tile boundaries can clip geometries, however, and the tiles may omit properties such as `wof:hierarchy`. Do not assume a tile query supplies the complete place record needed to rebuild an album.
+
+Consider an archive with 100,000 images referring to 3,000 distinct places. It could collect the distinct IDs before a batch run and read each place once. If it needs to work offline, it could keep the WOF records locally. The useful part of a proposed `geo cache-places` operation would be identifying **which** records the collection needs and reporting missing ones, not providing another implementation of WOF storage. A check for completeness should include named places represented only by points, not just the polygons used for boundary queries.
 
 ### Start with a calculation, not a database
 
@@ -157,6 +198,30 @@ With a configured WOF reader, the command would return the object key, distinct 
 
 The input describes the whole object, not just the image being edited. To preview removing Oakland, the archive could pass an empty `depicts` list for `00017` and keep `00018` in the input. Berkeley should remain. The archive could compare the two results before deciding whether to change its spreadsheet.
 
+For example, the relationship portion of the two summaries might look like this:
+
+```json
+{
+  "subject_id": "ALB-42",
+  "references": {"depicts": [300, 301]}
+}
+```
+
+After the proposed edit:
+
+```json
+{
+  "subject_id": "ALB-42",
+  "references": {"depicts": [301]}
+}
+```
+
+These are excerpts, not a proposed replacement for the source spreadsheet. Neither tells us which image supplied Berkeley. If a researcher wants to know why Berkeley appears on the map, the application needs the original rows.
+
+There is a limit to what this command can check. If the caller accidentally leaves `00018` out of the input, the calculator cannot distinguish an incomplete export from a one-image album. The caller must establish that it has the whole album before replacing a published summary. An interactive editor that only knows about one changed image needs a way to load its siblings first.
+
+This is why a command that reads and writes JSON is worth trying before designing a database interface. An institution could assemble the input in Python, invoke the command and save the output with its existing software. JSON is an exchange format for that one operation. Neither the catalog nor the geographic tables need to be JSON documents, and the institution does not need to implement a Go reader or writer.
+
 ### Add collection tools as needed
 
 | Proposed operation | When it would help |
@@ -171,6 +236,174 @@ The input describes the whole object, not just the image being edited. To previe
 | `geo export` | Publish selected relationships as CSV for the catalog, JSON Lines for a search index or GeoJSON for a map. A map of depicted places need not publish camera positions. |
 
 These operations need not be separate executables. A cataloguing application could call the same Go functions to preview and save an edit. A scheduled job could synchronize and validate exports. Keep authentication, field mappings and decisions about what to publish with the institution's application.
+
+## What would a complete workflow look like?
+
+Suppose the historical society cannot change its catalog application after all. It can export a CSV file and would like to maintain the album's geography on a laptop. Here is how the same edit might work from initial import through publication. As above, the `geo` commands, flags and output are examples of a possible interface, not commands available today. The examples use the same local test places `300` and `301`, not real WOF IDs to use in production.
+
+### 1. Establish which images belong to which objects
+
+The society could start with a separate SQLite file. Unlike `places.db`, this file would contain original cataloguing work and would need to be backed up.
+
+```sh
+geo init -database collection-geo.db
+```
+
+SQLite is useful for a first example because staff can copy the file, inspect the tables and apply related changes in a transaction without running a database server. The point of the example is not to require every institution to migrate to SQLite. The historical society with direct access to its tables could skip this step and the import entirely.
+
+The smallest useful catalog export might be `relationships.csv`:
+
+```csv
+subject_id,depiction_id
+ALB-42,IMG-001
+ALB-42,IMG-002
+```
+
+```sh
+geo import-collection -database collection-geo.db -input relationships.csv
+```
+
+If the catalog exports `accession_number` and `image_number`, the importer could accept those column names instead. Titles and filenames might be convenient for display, but neither is necessary for calculating the album's geography. A filename that changes when an image is rescanned is a poor substitute for a stable image key.
+
+An object with no photographs has no row in this file. That is fine for calculating albums with images, but not for distinguishing an empty album from a missing one. A society that needs to make that distinction should supply an object list as well.
+
+### 2. Record what the images show
+
+The society could keep `references.csv` separately from the catalog export:
+
+```csv
+image_id,relationship,place_id
+IMG-001,depicts,300
+IMG-001,depicts,301
+IMG-002,depicts,300
+```
+
+```sh
+geo import-references -database collection-geo.db \
+    -input references.csv -mode merge -dry-run
+```
+
+The preview should identify unknown images, malformed rows and unavailable places by row number. It should also show which albums would change. If the preview is correct, the cataloguer could repeat the command without `-dry-run`.
+
+The importer needs to read both rows for `IMG-001` before replacing anything. Applying each row as a replacement would leave only Berkeley. Similarly, if 150 photographs in a 200-image album change, the importer could prepare all 150 edits, load the other 50 photographs and rebuild the album once.
+
+Now suppose someone supplies just one row, `IMG-001,depicts,301`. What does that mean? Assume `IMG-001` also has a separately recorded `published_in` reference.
+
+| Mode | Result for `IMG-001` |
+| --- | --- |
+| `merge` | Retain Oakland, Berkeley and `published_in`. Do not add Berkeley twice. |
+| `replace-label` | Keep only Berkeley under `depicts`. Retain `published_in`. |
+| `replace-all` | Keep only the supplied Berkeley reference. Remove `published_in` as well. |
+
+None of these modes changes `IMG-002` or either camera position. An empty file should not clear the collection. Removing the last reference for a label needs an explicit instruction naming the image and label.
+
+Camera information could arrive independently through `geo import-geotags`. If the source only records longitude and latitude, the importer should say whether it accepts a position without a target. It should not manufacture a bearing, distance or field of view. A cataloguer could add those measurements later using an interactive editor.
+
+### 3. Inspect the result and preview a correction
+
+With the original three references and both camera positions recorded, a cataloguer could ask why the album appears in Hawaii:
+
+```sh
+geo inspect -database collection-geo.db -subject-id ALB-42
+```
+
+```text
+ALB-42
+
+Location        Relationship    Images
+San Francisco   camera          IMG-001
+Honolulu        camera          IMG-002
+Oakland         depicts         IMG-001, IMG-002
+Berkeley        depicts         IMG-001
+```
+
+The cataloguer can now open `IMG-002` and check the postcard. The Honolulu point is not a mistake. If the aim is a map of places depicted, the correction belongs in the export settings, not in the camera record.
+
+For a different correction, suppose the cataloguer decides that neither reference on `IMG-001` is justified. A preview of the proposed removal might say:
+
+```text
+IMG-001  Remove depicts: Oakland, Berkeley
+ALB-42   Remove location: Berkeley
+ALB-42   Retain Oakland: still depicted by IMG-002
+ALB-42   Camera positions unchanged
+```
+
+The preview and the saved edit should use the same calculation. If someone changes `IMG-002` between preview and approval, check for that change and calculate again before saving. The remaining examples assume the cataloguer has not applied this correction.
+
+### 4. Reconcile the next catalog export
+
+The following month, the export lists `IMG-002` under `ALB-43` and omits `IMG-001` altogether:
+
+```sh
+geo sync-collection -database collection-geo.db \
+    -input next-month.csv -dry-run
+```
+
+```text
+IMG-002  Moved from ALB-42 to ALB-43
+IMG-001  Missing from export; retain observations for review
+ALB-42   Rebuild if move accepted
+ALB-43   Rebuild if move accepted
+```
+
+If `IMG-002` is a stable collection-wide key, its camera position and place references follow the image. Assuming `IMG-001` is still a member, `ALB-42` loses Honolulu but retains Oakland. `ALB-43` gains a contribution from the Honolulu camera and the Oakland postcard. Rebuilding only the new album would leave Honolulu on the old album's map.
+
+Before acting on the missing image, establish what the export represents. A file of records changed this month says nothing about unchanged images. Even a supposedly complete export might be missing a page of API results. Report the discrepancy and preserve the observations until the institution confirms a withdrawal or supplies a corrected export. If image keys are only unique within an album, require confirmation that this is a move rather than two different images.
+
+### 5. Check the data independently of repairing it
+
+```sh
+geo validate -database collection-geo.db -format csv
+```
+
+Validation should answer two different questions: can we trust the inputs, and do the saved results still agree with them?
+
+| Finding | What to do next |
+| --- | --- |
+| An observation names an unknown image or an image has two parents. | Check the catalog export and identifier mapping before changing membership. |
+| A camera latitude is outside the range -90 to 90. | Check the source, including whether longitude and latitude were reversed. |
+| A referenced place cannot be read. | Check the place source or local copy before concluding that the ID is wrong. |
+| The same image, label and place occur twice. | Confirm a duplicate. Two different labels naming the same place are not duplicates. |
+| An album's coordinates or ancestors differ from a fresh calculation. | Inspect the contributing images and the version of the place data, then rebuild if appropriate. |
+| A WOF feature lists a missing alternate geometry or two labels would use the same filename. | Check the WOF files and labels. This check does not apply to the society's relational tables. |
+
+Keep this report read-only. Rebuilding a summary can correct a stale result, but it cannot recover a missing observation or decide whether a cataloguer chose the right Oakland.
+
+```sh
+geo rebuild -database collection-geo.db -subject-id ALB-42
+geo rebuild -database collection-geo.db -place-id 300
+```
+
+The first command would rebuild one album. The second would find every image referring to Oakland and rebuild the affected objects, for example after a correction to Oakland's representative coordinates. Looking only at the old coordinates would miss the reason for the change. The place ID is the link between the corrected record and the cataloguer's original decision.
+
+### 6. Publish different views of the same observations
+
+```sh
+geo export -database collection-geo.db -record-type reference \
+    -format csv > object_places.csv
+
+geo export -database collection-geo.db -record-type subject \
+    -relationship depicts -format geojson > depicted-places.geojson
+
+geo export -database collection-geo.db -record-type subject \
+    -format jsonl > search.jsonl
+```
+
+The CSV could let researchers follow a place reference back to an image. The map could show Oakland and Berkeley without either camera position. The search index could include ancestors so that a search for California finds the album even if no cataloguer explicitly entered California.
+
+Filtering must happen while the relationships are still available. A combined `MultiPoint` cannot tell the exporter which points are camera positions. If a location is both depicted and a camera position, a map of depicted places should still include it.
+
+The same distinction matters when an institution records a precise location for internal use but withholds it from publication. Apply the institution's publication rules before calculating public summaries and check the exported properties as well as the map coordinates. Omitting a point while publishing its exact place ID may still disclose the location.
+
+## Which part should be built first?
+
+Start with `geo calculate` and a small set of local WOF fixtures. Give the same inputs to the existing SFO Museum workflow and to a program that knows nothing about WOF collection files. Compare the results. This tests the central claim of the proposal before committing to a new database schema, server or set of command-line flags.
+
+Next, make the result explainable and repeatable with inspection, validation and rebuilding. A useful first export would be the one a participating institution can actually consume. If that institution can already query its own catalog and save results, there may be no reason to build an importer for it.
+
+Use the SQLite example to find out what a second institution would need when it cannot write to its catalog. Try importing a complete snapshot before tackling synchronization. A successful first import tells us very little about whether the software can safely handle a reassignment, a partial export or a withdrawn record a year later.
+
+An interactive application could eventually expose the same operations over HTTP. For example, `GET /subjects/ALB-42/geography` could return the inspection report and `POST /subjects/ALB-42/preview` could calculate an edit without saving it. Those would be **collection** endpoints. They would not duplicate the WOF server's `/api/point-in-polygon` or `/api/intersects` endpoints. A desktop application could call the same functions directly without running either server.
 
 ## A possible sequence of work
 
