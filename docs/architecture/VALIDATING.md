@@ -4,6 +4,20 @@
 
 Because repositories depend on one another (for example, `publicart` and `exhibition` records are parented by `architecture` records, and `wayfinding` records reference architecture spaces), pass all related repositories together in a single run.
 
+## Shared validator and museum rules
+
+`sfom-arch-validate` configures the [WOF relationship validator](https://github.com/whosonfirst/go-whosonfirst/blob/main/docs/VALIDATING_RELATIONSHIPS.md). The shared library loads documents, compares their declarations and plans corrections. The shared application handles flags, reporting, writes and revalidation. The museum launcher supplies the policy. Use the museum command, not the generic command, to reproduce a museum report.
+
+| Decision | `wof experimental validate-relationships` | `sfom-arch-validate` |
+| --- | --- | --- |
+| Which placetype is checked? | `wof:placetype` against the core specification | `sfomuseum:placetype` against the combined museum and core specifications |
+| Can a concordance satisfy ancestry? | No | Yes, when either type is core, using the `wof:placetype` mapping |
+| Is an inactive parent an error for a current child? | Warning | Error |
+| Are phases grouped by institutional identifiers? | No | Exhibitions by `sfomuseum:exhibition_id`; public art by `sfomuseum:object_id` |
+| Does an added ancestor also update `wof:belongsto`? | No | Yes, if the ID is nonnegative and absent |
+
+For local development, the Go workspace must select a `go-whosonfirst/v5` checkout containing `validate/relationships`, `app/validate/relationships` and the concordance-aware placetype specification. A release predating these packages cannot build the launcher.
+
 ## Usage
 
 ```sh
@@ -18,7 +32,7 @@ go run cmd/sfom-arch-validate/main.go \
     work/sfomuseum-data-exhibition \
     work/sfomuseum-data-publicart \
     work/sfomuseum-data-wayfinding \
-    work/sfomuseum-data-whosonfirst
+    work/wof/sfomuseum-data-whosonfirst
 ```
 
 ### Flags, annotated
@@ -64,9 +78,17 @@ Controls whether the plan is printed or applied. Leave it on to review the origi
 
 ### Output Formats
 
-- **`text`** — One line per finding, with `[CONTROLLED]` and `[REPAIRABLE]` tags when applicable, followed by counts grouped by check.
-- **`json`** — An array of findings with `check`, `severity`, `id`, `repo`, `message` and a Boolean `repairable`. An empty `placetype` and a false `controlled` are omitted.
-- **`csv`** — `check,severity,controlled,id,repo,placetype,message,repairable`. The new `repairable` column is last so the positions of the original columns stay the same.
+Every finding has the same fields, including false flags and empty strings:
+
+`check,severity,controlled,id,repo,placetype,message,repairable,source,path`
+
+`repo` is the document's own `wof:repo` claim. `source` is the input you supplied and `path` is the iterator's path within it. Use those last two fields to distinguish copies of the same ID.
+
+- **`text`** — One line of `key=value` pairs per finding. Empty strings and values containing spaces are quoted.
+- **`json`** — An array of objects, with numeric IDs and Boolean flags.
+- **`csv`** — A header in the order above, then one row per finding. The first eight columns retain their original positions.
+
+All formats send the record count, error and warning totals, and counts by check to standard error. With `-check`, the record count still covers the full collection, but the totals count only the selected findings.
 
 `controlled` answers “Does an editor protect the property being checked or a property this correction needs to change?” `repairable` answers “Does the validator have enough evidence and a supported procedure to make this correction?” Neither flag changes the severity. They are reported even without `-fix`.
 
