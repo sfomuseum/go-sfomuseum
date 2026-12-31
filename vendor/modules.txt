@@ -1108,8 +1108,9 @@ github.com/whosonfirst/go-sanitize
 ## explicit; go 1.27.0
 github.com/whosonfirst/go-whosonfirst/v4/sources
 github.com/whosonfirst/go-whosonfirst/v4/uri
-# github.com/whosonfirst/go-whosonfirst/v5 v5.0.0
+# github.com/whosonfirst/go-whosonfirst/v5 v5.1.0
 ## explicit; go 1.27.5
+github.com/whosonfirst/go-whosonfirst/v5/app/graph
 github.com/whosonfirst/go-whosonfirst/v5/app/iterate/writer
 github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/client
 github.com/whosonfirst/go-whosonfirst/v5/database/opensearch/document
@@ -1143,6 +1144,10 @@ github.com/whosonfirst/go-whosonfirst/v5/geo
 github.com/whosonfirst/go-whosonfirst/v5/geojson
 github.com/whosonfirst/go-whosonfirst/v5/github/client
 github.com/whosonfirst/go-whosonfirst/v5/github/organizations
+github.com/whosonfirst/go-whosonfirst/v5/graph
+github.com/whosonfirst/go-whosonfirst/v5/graph/app
+github.com/whosonfirst/go-whosonfirst/v5/graph/memory
+github.com/whosonfirst/go-whosonfirst/v5/graph/sql
 github.com/whosonfirst/go-whosonfirst/v5/id
 github.com/whosonfirst/go-whosonfirst/v5/iterate
 github.com/whosonfirst/go-whosonfirst/v5/iterate/filters

@@ -15,6 +15,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,10 +42,12 @@ type finding struct {
 	Check      string `json:"check"`
 	Severity   string `json:"severity"`
 	Controlled bool   `json:"controlled,omitzero"`
+	Repairable bool   `json:"repairable"`
 	ID         int64  `json:"id"`
 	Repo       string `json:"repo"`
 	Placetype  string `json:"placetype,omitempty"`
 	Message    string `json:"message"`
+	repair     *repair
 }
 
 var checks = []string{
@@ -60,7 +63,8 @@ func main() {
 	iterator_uri := flag.String("iterator-uri", "repo://", "WOF iterator URI.")
 	format := flag.String("format", "text", "Output format: text, json or csv.")
 	check := flag.String("check", "", "Restrict reporting and repairs to one check: "+strings.Join(checks, ", "))
-	fix := flag.Bool("fix", false, "Plan only unambiguous mz:is_current corrections (is_current_inconsistent).")
+	fix := flag.Bool("fix", false, "Plan unambiguous hierarchy additions and mz:is_current corrections.")
+	fix_controlled := flag.Bool("fix-controlled", false, "With -fix, include eligible changes to properties listed in wof:controlled.")
 	dry_run := flag.Bool("dry-run", true, "With -fix, preview changes instead of writing local repo:// files.")
 	flag.Parse()
 	if flag.NArg() == 0 || (*check != "" && !slices.Contains(checks, *check)) ||
@@ -86,7 +90,7 @@ func main() {
 	}
 	v := load()
 	if *fix {
-		plan := v.planFixes(*check)
+		plan := v.planFixes(*check, *fix_controlled)
 		applied, err := applyFixes(ctx, plan, *dry_run)
 		if err != nil {
 			log.Fatalf("Stopped after %d of %d corrections; earlier writes were not rolled back: %v", applied, len(plan), err)
@@ -117,12 +121,13 @@ type validation struct {
 	findings  []finding
 }
 
-func (v *validation) add(r *record, check, severity, property, message string) {
+func (v *validation) add(r *record, check, severity, property, message string) *finding {
 	v.findings = append(v.findings, finding{
 		Check: check, Severity: severity, ID: r.ID, Repo: r.Repo,
 		Placetype: r.SFOMPlacetype, Message: message,
 		Controlled: property != "" && slices.Contains(r.Controlled, property),
 	})
+	return &v.findings[len(v.findings)-1]
 }
 
 func logicalKey(placetype string, body []byte) string {
@@ -218,11 +223,32 @@ func validate(ctx context.Context, iterator_uri string, sources []string, spec *
 		v.checkRecord(r, g, spec)
 	}
 	v.checkLineages()
+	v.markStatusRepairs()
 	return v, nil
 }
 
 func sameRelationships(a, b *record) bool {
 	return a.SameDeclarations(*b.Record) && a.SFOMPlacetype == b.SFOMPlacetype && a.LogicalKey == b.LogicalKey
+}
+
+func validPlacetypeParent(spec *wof_placetypes.WOFPlacetypeSpecification, child, parent *wof_placetypes.WOFPlacetype) bool {
+
+	// Generic WOF mappings must not override rules between two museum placetypes.
+	if child.IsCorePlacetype() || parent.IsCorePlacetype() {
+		return spec.IsAncestorWithConcordances(child, parent, "wof:placetype")
+	}
+
+	return spec.IsAncestor(child, parent)
+}
+
+func hierarchyContains(h map[string]int64, id int64) bool {
+
+	for _, ancestor := range h {
+		if ancestor == id {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *validation) checkRecord(r *record, g *graph.Graph, spec *wof_placetypes.WOFPlacetypeSpecification) {
@@ -235,12 +261,7 @@ func (v *validation) checkRecord(r *record, g *graph.Graph, spec *wof_placetypes
 			v.add(r, "missing_parent", "warning", "wof:parent_id", fmt.Sprintf("wof:parent_id %d is not in the loaded repositories", id))
 		}
 		if len(r.Hierarchies) > 0 && !slices.ContainsFunc(r.Hierarchies, func(h map[string]int64) bool {
-			for _, ancestor := range h {
-				if ancestor == id {
-					return true
-				}
-			}
-			return false
+			return hierarchyContains(h, id)
 		}) {
 			v.add(r, "hierarchy_parent_mismatch", "error", "wof:hierarchy", fmt.Sprintf("wof:parent_id %d does not appear in wof:hierarchy", id))
 		}
@@ -257,7 +278,7 @@ func (v *validation) checkRecord(r *record, g *graph.Graph, spec *wof_placetypes
 			v.add(r, "placetype_unknown", "warning", "sfomuseum:placetype", fmt.Sprintf("unknown sfomuseum:placetype %q", r.SFOMPlacetype))
 		} else if parent != nil && parent.SFOMPlacetype != "" {
 			parent_pt, err := spec.GetPlacetypeByName(parent.SFOMPlacetype)
-			if err == nil && !spec.IsAncestor(child_pt, parent_pt) {
+			if err == nil && !validPlacetypeParent(spec, child_pt, parent_pt) {
 				v.add(r, "placetype_invalid", "error", "wof:parent_id", fmt.Sprintf("placetype %q cannot be parented by %q (parent %d)", r.SFOMPlacetype, parent.SFOMPlacetype, parent.ID))
 			}
 		}
@@ -335,7 +356,18 @@ func (v *validation) checkHierarchies(child, parent *record) {
 		if best_self {
 			check, severity = "hierarchy_role_collision", "warning"
 		}
-		v.add(child, check, severity, "wof:hierarchy", fmt.Sprintf("wof:hierarchy[%d] differs from parent %d: %s", i, parent.ID, strings.Join(best, ", ")))
+		f := v.add(child, check, severity, "wof:hierarchy", fmt.Sprintf("wof:hierarchy[%d] differs from parent %d: %s", i, parent.ID, strings.Join(best, ", ")))
+
+		if check != "hierarchy_stale" || child.FeatureID == nil || parent.FeatureID == nil || v.blocked[child.ID] || v.blocked[parent.ID] {
+			continue
+		}
+
+		f.repair = hierarchyRepair(child, parent, i)
+		f.Repairable = f.repair != nil
+
+		if f.Repairable && len(f.repair.members) > 0 && slices.Contains(child.Controlled, "wof:belongsto") {
+			f.Controlled = true
+		}
 	}
 }
 
@@ -432,12 +464,12 @@ func printReport(findings []finding, count int, format string) error {
 		return err
 	case "csv":
 		wr := csv.NewWriter(os.Stdout)
-		err := wr.Write([]string{"check", "severity", "controlled", "id", "repo", "placetype", "message"})
+		err := wr.Write([]string{"check", "severity", "controlled", "id", "repo", "placetype", "message", "repairable"})
 		if err != nil {
 			return err
 		}
 		for _, f := range findings {
-			err = wr.Write([]string{f.Check, f.Severity, strconv.FormatBool(f.Controlled), strconv.FormatInt(f.ID, 10), f.Repo, f.Placetype, f.Message})
+			err = wr.Write([]string{f.Check, f.Severity, strconv.FormatBool(f.Controlled), strconv.FormatInt(f.ID, 10), f.Repo, f.Placetype, f.Message, strconv.FormatBool(f.Repairable)})
 			if err != nil {
 				return err
 			}
@@ -456,6 +488,9 @@ func printReport(findings []finding, count int, format string) error {
 		if f.Controlled {
 			tag = " [CONTROLLED]"
 		}
+		if f.Repairable {
+			tag += " [REPAIRABLE]"
+		}
 		fmt.Printf("[%s]%s %s repo=%s id=%d placetype=%s: %s\n", strings.ToUpper(f.Severity), tag, f.Check, f.Repo, f.ID, f.Placetype, f.Message)
 	}
 	fmt.Printf("\nChecked %d records: %d errors, %d warnings\n", count, errors_count, len(findings)-errors_count)
@@ -465,17 +500,78 @@ func printReport(findings []finding, count int, format string) error {
 	return nil
 }
 
-type correction struct {
-	target  *record
-	reason  string
-	witness *record
+type change struct {
+	path  string
+	value int64
 }
 
-func (v *validation) planFixes(check string) []correction {
+type repair struct {
+	witness *record
+	reason  string
+	changes []change
+	members []int64
+}
 
-	if check != "" && check != "is_current_inconsistent" {
+// Only use simple role names as literal SJSON path components.
+var hierarchyRole = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_:-]*$`)
+
+func hierarchyRepair(child, parent *record, index int) *repair {
+
+	h := child.Hierarchies[index]
+	if h == nil {
 		return nil
 	}
+	// A direct parent need not apply to every location of a multi-location record.
+	if len(child.Hierarchies) > 1 && !hierarchyContains(h, parent.ID) {
+		return nil
+	}
+
+	// The closest branch in the diagnostic is not necessarily compatible.
+	// Every compatible branch must imply exactly the same additions.
+	var additions map[string]int64
+	for _, branch := range parent.Hierarchies {
+		missing := make(map[string]int64)
+		compatible := true
+		for key, id := range branch {
+			actual, exists := h[key]
+			if exists && actual != id {
+				compatible = false
+				break
+			}
+			if !exists {
+				missing[key] = id
+			}
+		}
+		if !compatible {
+			continue
+		}
+		if additions != nil && !maps.Equal(additions, missing) {
+			return nil
+		}
+		additions = missing
+	}
+	if len(additions) == 0 {
+		return nil
+	}
+
+	fix := &repair{witness: parent, reason: fmt.Sprintf("parent %d", parent.ID)}
+	keys := slices.Sorted(maps.Keys(additions))
+	for _, key := range keys {
+		id := additions[key]
+		if id == child.ID || !hierarchyRole.MatchString(key) {
+			return nil
+		}
+		path := fmt.Sprintf("wof:hierarchy.%d.%s", index, key)
+		fix.changes = append(fix.changes, change{path, id})
+		if id >= 0 && !slices.Contains(child.BelongsTo, id) {
+			fix.members = append(fix.members, id)
+		}
+	}
+	return fix
+}
+
+func (v *validation) markStatusRepairs() {
+
 	// A second successor may be declared only on the newer record.
 	ambiguous := make(map[int64]bool)
 	for _, newer := range v.documents {
@@ -486,28 +582,86 @@ func (v *validation) planFixes(check string) []correction {
 			}
 		}
 	}
-	var plan []correction
-	for _, id := range slices.Sorted(maps.Keys(v.unique)) {
-		r := v.unique[id]
-		if r.IsCurrent != 1 || r.FeatureID == nil || v.blocked[id] || slices.Contains(r.Controlled, "mz:is_current") {
+	for i := range v.findings {
+		f := &v.findings[i]
+		if f.Check != "is_current_inconsistent" || v.blocked[f.ID] {
 			continue
 		}
+		r := v.unique[f.ID]
+		if r == nil || r.FeatureID == nil {
+			continue
+		}
+		fix := &repair{changes: []change{{"mz:is_current", 0}}}
 		if r.Deprecated != "" {
 			// An unknown, approximate or future date needs editorial review.
 			date, err := time.Parse(time.DateOnly, r.Deprecated)
-			if err == nil && !date.After(time.Now()) {
-				plan = append(plan, correction{target: r, reason: "edtf:deprecated=" + r.Deprecated})
+			if err != nil || date.After(time.Now()) {
+				continue
 			}
+			fix.reason = "edtf:deprecated=" + r.Deprecated
+		} else {
+			if len(r.SupersededBy) != 1 || ambiguous[r.ID] {
+				continue
+			}
+			next := v.unique[r.SupersededBy[0]]
+			if next == nil || next.FeatureID == nil || v.blocked[next.ID] || next.Deprecated != "" || !slices.Contains(next.Supersedes, r.ID) {
+				continue
+			}
+			fix.witness = next
+			fix.reason = fmt.Sprintf("reciprocal successor %d", next.ID)
+		}
+		f.repair = fix
+		f.Repairable = true
+	}
+}
+
+type correction struct {
+	target    *record
+	witnesses []*record
+	changes   []change
+	reasons   []string
+	members   []int64
+}
+
+func (v *validation) planFixes(check string, fix_controlled bool) []correction {
+
+	by_id := make(map[int64]*correction)
+	for _, f := range v.findings {
+		if !f.Repairable || (check != "" && check != f.Check) || (f.Controlled && !fix_controlled) {
 			continue
 		}
-		if len(r.SupersededBy) != 1 || ambiguous[id] {
-			continue
+		fix := by_id[f.ID]
+		if fix == nil {
+			fix = &correction{target: v.unique[f.ID]}
+			by_id[f.ID] = fix
 		}
-		next := v.unique[r.SupersededBy[0]]
-		if next == nil || next.FeatureID == nil || v.blocked[next.ID] || next.Deprecated != "" || !slices.Contains(next.Supersedes, id) {
-			continue
+		// Two status findings may describe the same correction.
+		for _, edit := range f.repair.changes {
+			if !slices.Contains(fix.changes, edit) {
+				fix.changes = append(fix.changes, edit)
+			}
 		}
-		plan = append(plan, correction{target: r, witness: next, reason: fmt.Sprintf("reciprocal successor %d", next.ID)})
+		fix.members = append(fix.members, f.repair.members...)
+		if !slices.Contains(fix.reasons, f.repair.reason) {
+			fix.reasons = append(fix.reasons, f.repair.reason)
+		}
+		witness := f.repair.witness
+		if witness != nil && !slices.Contains(fix.witnesses, witness) {
+			fix.witnesses = append(fix.witnesses, witness)
+		}
+	}
+
+	plan := make([]correction, 0, len(by_id))
+	ids := slices.Sorted(maps.Keys(by_id))
+	for _, id := range ids {
+		fix := by_id[id]
+		slices.Sort(fix.members)
+		members := slices.Compact(fix.members)
+		for i, member := range members {
+			path := fmt.Sprintf("wof:belongsto.%d", len(fix.target.BelongsTo)+i)
+			fix.changes = append(fix.changes, change{path, member})
+		}
+		plan = append(plan, *fix)
 	}
 	return plan
 }
@@ -526,17 +680,20 @@ func applyFixes(ctx context.Context, plan []correction, dry_run bool) (int, erro
 			if err != nil {
 				return applied, err
 			}
-			if fix.witness != nil {
-				_, _, err = snapshot(fix.witness)
+			for _, witness := range fix.witnesses {
+				_, _, err = snapshot(witness)
 				if err != nil {
 					return applied, err
 				}
 			}
 			// A full WOF export can also rebuild hierarchy and belongsto.
-			// Patch the one authorized field without normalizing the document.
-			updated, err := sjson.SetBytes(body, "properties.mz:is_current", 0)
-			if err != nil {
-				return applied, fmt.Errorf("Failed to update %s, %w", r.FilePath, err)
+			// Patch only the authorized fields without normalizing the document.
+			updated := body
+			for _, edit := range fix.changes {
+				updated, err = sjson.SetBytes(updated, "properties."+edit.path, edit.value)
+				if err != nil {
+					return applied, fmt.Errorf("Failed to update %s, %w", r.FilePath, err)
+				}
 			}
 			err = replaceFile(r, updated, mode)
 			if err != nil {
@@ -546,7 +703,11 @@ func applyFixes(ctx context.Context, plan []correction, dry_run bool) (int, erro
 			applied++
 			tag = "FIXED"
 		}
-		fmt.Fprintf(os.Stderr, "[%s] repo=%s id=%d path=%s: mz:is_current 1 -> 0 (%s)\n", tag, r.Repo, r.ID, r.Path, fix.reason)
+		details := make([]string, 0, len(fix.changes))
+		for _, edit := range fix.changes {
+			details = append(details, fmt.Sprintf("%s=%d", edit.path, edit.value))
+		}
+		fmt.Fprintf(os.Stderr, "[%s] repo=%s id=%d path=%s: %s (%s)\n", tag, r.Repo, r.ID, r.Path, strings.Join(details, ", "), strings.Join(fix.reasons, ", "))
 	}
 	return applied, nil
 }

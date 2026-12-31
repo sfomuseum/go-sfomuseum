@@ -10,6 +10,12 @@ Until the graph packages are available in the pinned dependency, use a Go worksp
 
 ### Browsing relationships
 
+`sfom-arch-graph` shares its flags and server with [`wof experimental graph`](https://github.com/whosonfirst/go-whosonfirst/blob/main/wof/experimental/README.md). The museum command prefers `sfomuseum:placetype`, selects current airports, terminals and buildings for the index, and stops supplementary parent traversal at a museum airport or WOF campus. Both commands accept `-max-child-nodes` and `-placetype-property`.
+
+For the generic viewer, which uses `wof:placetype` and lists records without resolvable parents, run `go run ./work/go-whosonfirst/cmd/wof experimental graph work/sfomuseum-data-architecture`. Experimental commands may change without notice and have no guarantee of backwards compatibility between releases.
+
+For the museum viewer:
+
 ```sh
 go run ./cmd/sfom-arch-graph \
     work/sfomuseum-data-architecture work/sfomuseum-data-exhibition
@@ -17,9 +23,24 @@ go run ./cmd/sfom-arch-graph \
 
 The viewer opens an index of current airports, terminals and buildings. Enter a Who's On First ID on any page or click a graph node to center the view. `-id` optionally opens a particular record at startup. **Reload graph** rereads the same sources with the original iterator and returns to the current view, preserving the hop count and child visibility. If loading fails the previous relationship index remains in use. The raw GeoJSON and map read local files directly, so edits can appear there before a reload.
 
-**Show children** uses direct `wof:parent_id` declarations, not every hierarchy mention. Up to ten children appear as nodes. For larger groups the viewer lists all children as links instead of expanding the graph. Copies with matching indexed declarations and museum placetype share one node, using the first copy for raw data. Conflicting copies are listed on the index and can be inspected by ID; the viewer does not choose one copy's parent or raw file.
+**Show children** uses direct `wof:parent_id` declarations, not every hierarchy mention. Up to ten children appear as nodes. For larger groups the viewer lists links, 100 per page. With iterator sources, copies with matching indexed declarations and museum placetype share one node, using the first copy for raw data. Conflicting copies are listed on the index and can be inspected by ID; the viewer does not choose one copy's parent or raw file.
 
-For Who's On First Parquet files, use `-iterator-uri parquet://` followed by the file path. The viewer looks up the selected ID in its source Parquet file and converts the principal row to GeoJSON for the map, sidebar and raw link. It does not require a separate GeoJSON checkout.
+For Who's On First Parquet files, use `-iterator-uri parquet://` followed by the file path. For iterators without local repository files the viewer retains the selected GeoJSON documents in memory until reload. For large sources, consider an SQL index instead.
+
+### Browsing an experimental SQL graph database
+
+From the workspace root, build an index once, then open it without supplying an iterator or source paths:
+
+```sh
+go run ./work/go-whosonfirst/cmd/wof index sql -graph-tables \
+    -database-uri 'sql://sqlite?dsn=work/architecture.db' \
+    work/sfomuseum-data-architecture
+
+go run ./cmd/sfom-arch-graph -database-uri 'sql://sqlite?dsn=work/architecture.db' \
+    -id 1745882337
+```
+
+Without `-id`, enter an ID on the landing page. The viewer queries the current neighborhood on demand; it does not enumerate roots or rebuild the database. The [experimental graph tables](https://github.com/whosonfirst/go-whosonfirst/blob/main/docs/DATABASES.md#graph-databases-experimental) store one principal feature per ID. Keep using the original source repositories for validation and duplicate detection.
 
 ### Embedding the viewer
 

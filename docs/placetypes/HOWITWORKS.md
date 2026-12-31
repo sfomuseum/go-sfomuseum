@@ -46,7 +46,7 @@ In Go, `placetypes.SFOMuseumPlacetypeSpecification()` (`placetypes/specification
 3. Parses `placetypes.json` into a `*WOFPlacetypeSpecification`.
 4. Calls `sfom_spec.AppendPlacetypeSpecification(core_spec)` to merge the core WOF types into the SFO Museum specification.
 
-Because `placetypes/placetypes.json` only stores `id`, `name`, `role`, and `parent`, merging with `core_spec` allows SFO Museum placetypes to reference core WOF parent IDs (like `102312327` for `building` or `102312331` for `locality`) without duplicating the entire core WOF specification.
+Merging with `core_spec` lets museum placetypes reference WOF parent IDs and resolve concordance targets by name. A concordance such as `airport` to `campus` (`102312331`) does not add a parent edge. The [architecture validator](../architecture/VALIDATING.md#placetype_invalid-error) uses these mappings when checking relationships involving a core WOF type.
 
 ---
 
@@ -95,18 +95,15 @@ Each entry in `placetypes.json` is keyed by its stringified numeric ID and carri
 ### Updating the Specification (`make placetypes-spec`)
 
 1. Update the source JSON files in `sfomuseum-placetypes/placetypes/` (which also hold `sfomuseum:concordances` and display labels).
-2. Run `make placetypes-spec`, which executes:
-   ```makefile
-   placetypes-spec:
-   	cp placetypes/placetypes.json dist/placetypes.json.last
-   	go run cmd/sfom-placetypes-compile-spec/main.go > dist/placetypes.json.tmp
-   	cp dist/placetypes.json.tmp dist/placetypes.json
-   	go run -mod=vendor cmd/sfom-placetypes-render-spec/main.go -cluster source -path docs/placetypes/placetype.png
+2. To rebuild just the embedded specification, run the compilation steps from `make placetypes-spec`:
+   ```sh
+   go run cmd/sfom-placetypes-compile-spec/main.go > placetypes/placetypes.json.new &&
+     mv placetypes/placetypes.json.new placetypes/placetypes.json
    ```
-   This backs up the existing `placetypes/placetypes.json` to `dist/placetypes.json.last`, compiles the spec to `dist/placetypes.json`, and renders the visualization to `docs/placetypes/placetype.png`.
-3. Copy `dist/placetypes.json` to `placetypes/placetypes.json` when ready to commit, then run `go test ./placetypes`.
+   The compiler reads `/usr/local/sfomuseum/sfomuseum-placetypes/placetypes` by default. Use `-iterator-source` to select another complete set of definitions.
+3. Review the generated changes and run `go test ./placetypes ./cmd/sfom-arch-validate`.
 
-Note that `placetypes/record.go` defines `SFOMuseumPlacetypeRecord` with `Concordances` (`sfomuseum:concordances`) for reading those source files, while the compiled `placetypes/placetypes.json` keeps only the core `WOFPlacetype` fields.
+The compiler copies `sfomuseum:concordances` from `SFOMuseumPlacetypeRecord` into the optional `concordances` field alongside `id`, `name`, `role`, and `parent`.
 
 ## Source Repositories
 

@@ -108,39 +108,14 @@ func main() {
 			parent_ids[idx] = p_id.(int64)
 		}
 
-		/*
-			wof_concordance, exists := pt.Concordances["wof:placetype"]
-
-			if exists {
-
-				slog.Info("Placetype has wof:placetype concordance", "placetype", pt.Name, "wof placetype", wof_concordance)
-
-				wof_pt, err := wof_placetypes.GetPlacetypeByName(wof_concordance)
-
-				if err != nil {
-					slog.Warn("Failed to load wof:placetype, skipping", "placetype", wof_concordance, "error", err)
-				} else {
-
-					for _, pid := range wof_pt.Parent {
-
-						if slices.Contains(parent_ids, pid){
-							continue
-						}
-
-						slog.Info("Add parent for WOF placetype", "placetype", pt.Name, "wof placetype", wof_pt.Name, "parent", pid)
-						parent_ids = append(parent_ids, pid)
-					}
-				}
-			}
-		*/
-
 		slog.Info("Add placetype", "id", pt.Id, "name", pt.Name, "parents", parent_ids)
 
 		new_spec[str_id] = &wof_placetypes.WOFPlacetype{
-			Id:     pt.Id,
-			Role:   pt.Role,
-			Name:   pt.Name,
-			Parent: parent_ids,
+			Id:           pt.Id,
+			Role:         pt.Role,
+			Name:         pt.Name,
+			Parent:       parent_ids,
+			Concordances: pt.Concordances,
 		}
 	}
 

@@ -20,14 +20,13 @@ require (
 	github.com/sfomuseum/go-edtf-http v0.0.5
 	github.com/sfomuseum/go-flags v0.12.1
 	github.com/sfomuseum/go-geojson-geotag/v2 v2.0.0
-	github.com/sfomuseum/go-www-show/v2 v2.1.0
 	github.com/tidwall/gjson v1.22.2
 	github.com/tidwall/pretty v1.4.0
 	github.com/tidwall/sjson v1.2.12
 	github.com/whosonfirst/go-ioutil v1.0.2
 	github.com/whosonfirst/go-reader-github/v2 v2.0.5
 	github.com/whosonfirst/go-reader/v2 v2.1.1
-	github.com/whosonfirst/go-whosonfirst/v5 v5.0.0
+	github.com/whosonfirst/go-whosonfirst/v5 v5.1.0
 	github.com/whosonfirst/go-writer-github/v3 v3.1.3
 	github.com/whosonfirst/go-writer/v3 v3.1.1
 	gocloud.dev v0.51.0
@@ -174,6 +173,7 @@ require (
 	github.com/sergi/go-diff v1.3.2-0.20230802210424-5b0b94c5c0d3 // indirect
 	github.com/sfomuseum/go-csvdict/v2 v2.0.1 // indirect
 	github.com/sfomuseum/go-parquet v0.6.2 // indirect
+	github.com/sfomuseum/go-www-show/v2 v2.1.0 // indirect
 	github.com/sfomuseum/id v1.0.0 // indirect
 	github.com/skeema/knownhosts v1.3.1 // indirect
 	github.com/spiffe/go-spiffe/v2 v2.9.0 // indirect
