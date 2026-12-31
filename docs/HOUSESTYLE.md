@@ -4,6 +4,10 @@ _Note: This document was originally written by machines. It has been reviewed an
 
 This document captures the coding, layout, and documentation conventions used in `go-sfomuseum`. It is a guide for keeping new code consistent with the rest of the repository—boring, readable code is preferred over cleverness.
 
+**Optimize for the person reading, debugging, and maintaining the code.** Prefer a few extra lines of straightforward code to a compact expression that requires the reader to unpack several operations.
+
+These conventions apply equally to production code, tests, and code examples in documentation.
+
 ## Contents
 
 * [Naming](#naming)
@@ -11,6 +15,9 @@ This document captures the coding, layout, and documentation conventions used in
 * [Error handling](#error-handling)
 * [HTTP handlers](#http-handlers)
 * [Data structures and concurrency](#data-structures-and-concurrency)
+* [Iterators, readers, writers, and exporters](#iterators-readers-writers-and-exporters)
+* [Writing `sfom` commands](#writing-sfom-commands)
+* [Query filtering](#query-filtering)
 * [Testing](#testing)
 * [Documentation](#documentation)
 
@@ -30,13 +37,39 @@ This document captures the coding, layout, and documentation conventions used in
 
 * Prefer **boring, straightforward code** over clever Go one-liners.
 * Multiple lines and extra whitespace are encouraged. Leave a blank line after the opening brace of a function and between logical steps.
-* Avoid chaining assignments inside `if` statements. Write the assignment on its own line, leave a blank line, then check the error:
+* Do not declare variables or make assignments in `if` or `switch` headers. Write the assignment on its own line, leave a blank line, then check the result:
 
   ```go
   body, err := rec.ReadAllAndClose()
 
   if err != nil {
       return fmt.Errorf("Failed to read '%s', %w", rec.Path, err)
+  }
+  ```
+
+* Avoid chaining operations in a single expression. Name intermediate results so each step can be inspected independently. For example, when reading a GeoJSON feature:
+
+  ```go
+  id_rsp := gjson.GetBytes(body, "properties.wof:id")
+  id := id_rsp.String()
+
+  if id != expected {
+      return fmt.Errorf("Expected ID %s, got %s", expected, id)
+  }
+  ```
+
+* Prefer direct function calls over callbacks, maps of functions, or higher-order functions when the sequence of operations is known at compile time. Extract shared steps and keep the differences explicit at each call site.
+* Declare collections before iterating over them. Give the collection a name rather than putting a literal in the `range` clause:
+
+  ```go
+  paths := []string{
+      "properties.sfomuseum:placetype",
+      "properties.wof:placetype",
+  }
+
+  for _, path := range paths {
+      value := gjson.GetBytes(body, path)
+      fmt.Println(path, value)
   }
   ```
 
@@ -63,15 +96,18 @@ This document captures the coding, layout, and documentation conventions used in
   func handleRecord(rsp http.ResponseWriter, req *http.Request) {
 
       logger := http_slog.LoggerWithRequest(req, nil)
-      rec, err := loadRecord(req.Context(), req.PathValue("id"))
+      ctx := req.Context()
+      id := req.PathValue("id")
+      rec, err := loadRecord(ctx, id)
 
       if err != nil {
-          logger.Error("Failed to load record", "error", err)
+          logger.Error("Failed to load record", "id", id, "error", err)
           http.Error(rsp, "Failed to load record.", http.StatusInternalServerError)
           return
       }
 
-      err = json.NewEncoder(rsp).Encode(rec)
+      enc := json.NewEncoder(rsp)
+      err = enc.Encode(rec)
 
       if err != nil {
           logger.Error("Failed to write record", "error", err)
@@ -93,6 +129,33 @@ This document captures the coding, layout, and documentation conventions used in
 * Use `sync.Mutex` rather than `sync.RWMutex` when you only ever call `Lock()` and `Unlock()`.
 * Protect shared state accessed across iterator callbacks or goroutines with a mutex, and expose safe getters when callers may read counters concurrently (for example `Traveler.GetStep()`).
 
+## Iterators, readers, writers, and exporters
+
+* Configure iterators, readers, writers, exporters, and databases with URI strings so callers can switch between local files, HTTP, databases, and pull-request writers without changing the implementation.
+* After `iterate.NewIterator` succeeds, arrange to close the iterator on every return path. Preserve any `iter.Close()` error, combining it with an earlier error using `errors.Join` when necessary.
+* When consuming an `iterate.Record` body as bytes, use `rec.ReadAllAndClose()`. Close skipped bodies explicitly. Never put `defer rec.Body.Close()` inside a loop: it keeps every body open until the function returns.
+* For ordinary WOF record edits, follow the shared `go-whosonfirst/v5` export and writer sequence:
+  1. Apply changes with `export.AssignPropertiesIfChanged` (ignores `wof:lastmodified` when checking for changes).
+  2. Export edits with `export.ExportEdited(ctx, ex, original_body, new_body)`.
+  3. Prepare the writer with `wof/writer.SetOriginal(ctx, wr, original_body)`.
+  4. Write with `writer.WriteBytes(ctx, wr, exported_body)`.
+* When a tool promises to change only specific properties, avoid an export that could rebuild other fields. For example, [`sfom-arch-validate`](architecture/VALIDATING.md) patches only authorized values and preserves unrelated JSON.
+* Manage CLI writer sets through `wof/writer.NewWriterSet`. Call `writers.Close(ctx)` **only on success** so a mid-run failure does not open a partial `wof-pr://` pull request.
+
+## Writing `sfom` commands
+
+* Put each standalone command in `cmd/sfom-<name>/`. Begin `main.go` with a command comment explaining its purpose. Keep argument parsing, initialization, and exit status handling separate from the work the command performs.
+* Reuse an existing application launcher when one fits. For example, [`sfom-arch-graph`](../cmd/sfom-arch-graph/main.go) supplies museum-specific options to `go-whosonfirst/v5/app/graph` rather than duplicating the viewer.
+* Keep museum-specific property names, placetype choices, and editorial rules in `go-sfomuseum`. Pass them to shared code as explicit options. For reusable application logic, prefer a `RunWithOptions` function that accepts a context and can be tested without invoking `main`.
+* When subcommands share a package, prefix package-level flag variables with the subcommand name to avoid collisions.
+* Keep focused tests alongside the code they exercise. Document the command's purpose, `-h` output, defaults, and examples, including which options can write files.
+
+## Query filtering
+
+* For CLI record filtering, use `github.com/aaronland/go-json-query` (`query.QueryFlags`, `-query`, and `-query-mode` with `ALL` or `ANY`) rather than requiring callers to embed complex queries in `-iterator-uri`.
+* When a command selects starting records and walks descendants, use separate flags such as `-query` and `-descendant-query`. Explain whether skipping an intermediate record also stops traversal beneath it.
+* Distinguish filtering the input from filtering the report. For example, `sfom-arch-validate -check` limits reported findings and eligible repairs without hiding records needed to detect cycles or conflicting copies.
+
 ## Testing
 
 * Keep tests self-contained using `t.TempDir()`, minimal inline GeoJSON fixtures, and local `fs://` / `repo://` readers and writers (or tiny in-memory fakes).
@@ -107,3 +170,4 @@ This document captures the coding, layout, and documentation conventions used in
 
 * Write concept docs in `docs/<TOPIC>.md` in plain, accessible language, followed by concise Go examples and summary tables.
 * Link new docs from `docs/README.md`.
+* Keep command-specific READMEs next to their code in `cmd/sfom-<name>/README.md`. Link to longer topic guides under `docs/` rather than duplicating them.
